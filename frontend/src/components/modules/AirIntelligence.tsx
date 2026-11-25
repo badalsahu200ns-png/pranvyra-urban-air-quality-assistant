@@ -27,13 +27,16 @@ import {
   Cell
 } from 'recharts';
 import { AqiBadge } from '../common/AqiBadge';
-import { AirQualityMap } from '../common/AirQualityMap';
+import { GoogleAirQualityMap } from '../maps/GoogleAirQualityMap';
 import { RoutePlannerCard } from './RoutePlannerCard';
 import {
   AirQualityCurrentResponse,
   AirQualityForecastResponse,
+  AvatarPreference,
+  EvidenceRecord,
   SimulationResponse,
-  Language
+  Language,
+  UserSelectedMapLocation,
 } from '../../types';
 import { fetchAirQualityForecast, runScenarioSimulation } from '../../services/api';
 import { translations } from '../../i18n/translations';
@@ -43,6 +46,13 @@ interface AirIntelligenceProps {
   language: Language;
   onCitySearch: (city: string) => void;
   isLoading: boolean;
+  onInspectEvidence?: (record: EvidenceRecord, title?: string) => void;
+  onAskCopilot?: (prompt: string) => void;
+  avatarPreference?: AvatarPreference;
+  userDisplayName?: string;
+  userSelectedLocation?: UserSelectedMapLocation | null;
+  onUserLocationSelect?: (loc: UserSelectedMapLocation) => void;
+  onUserLocationRemove?: () => void;
 }
 
 const QUICK_CITIES = [
@@ -63,6 +73,12 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
   language,
   onCitySearch,
   isLoading,
+  onInspectEvidence,
+  avatarPreference = 'neutral',
+  userDisplayName = '',
+  userSelectedLocation = null,
+  onUserLocationSelect,
+  onUserLocationRemove,
 }) => {
   const t = translations[language];
   const [searchInput, setSearchInput] = useState('');
@@ -82,17 +98,33 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
 
   // Fetch forecast when city changes
   useEffect(() => {
+    let cancelled = false;
     if (
       currentData &&
       Number.isFinite(currentData.location.latitude) &&
-      Number.isFinite(currentData.location.longitude)
+      Number.isFinite(currentData.location.longitude) &&
+      !(currentData.location.latitude === 0 && currentData.location.longitude === 0)
     ) {
       fetchAirQualityForecast(
         currentData.location.latitude,
         currentData.location.longitude,
         currentData.location.name
-      ).then(setForecast).catch(console.warn);
+      )
+        .then((res) => {
+          if (!cancelled) setForecast(res);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            console.warn(err);
+            setForecast(null);
+          }
+        });
+    } else {
+      setForecast(null);
     }
+    return () => {
+      cancelled = true;
+    };
   }, [currentData?.location.name, currentData?.location.latitude, currentData?.location.longitude]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -134,15 +166,14 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
 
   const p = currentData?.pollutants;
   const w = currentData?.weather;
-  const aqiVal = currentData?.aqi || 0;
 
   const pollutantCards = [
-    { key: 'pm25', name: 'PM2.5', value: p?.pm25, unit: 'µg/m³', limit: '30 µg/m³ (CPCB)', si: currentData?.sub_indices.pm25, desc: 'Fine respirable particles' },
-    { key: 'pm10', name: 'PM10', value: p?.pm10, unit: 'µg/m³', limit: '50 µg/m³ (CPCB)', si: currentData?.sub_indices.pm10, desc: 'Coarse dust & road soot' },
-    { key: 'no2', name: 'NO2', value: p?.no2, unit: 'µg/m³', limit: '40 µg/m³ (CPCB)', si: currentData?.sub_indices.no2, desc: 'Vehicular tailpipe emission' },
-    { key: 'so2', name: 'SO2', value: p?.so2, unit: 'µg/m³', limit: '40 µg/m³ (CPCB)', si: currentData?.sub_indices.so2, desc: 'Industrial coal/diesel gas' },
-    { key: 'co', name: 'CO', value: p?.co, unit: 'mg/m³', limit: '1.0 mg/m³ (CPCB)', si: currentData?.sub_indices.co, desc: 'Incomplete combustion smoke' },
-    { key: 'o3', name: 'Ozone (O3)', value: p?.o3, unit: 'µg/m³', limit: '50 µg/m³ (CPCB)', si: currentData?.sub_indices.o3, desc: 'Ground photochemical oxidant' },
+    { key: 'pm25', name: 'PM2.5', value: p?.pm25, unit: 'µg/m³', limit: 'Good ≤30 · 24h NAAQS 60 µg/m³', si: currentData?.sub_indices?.pm25, desc: 'Fine respirable particles' },
+    { key: 'pm10', name: 'PM10', value: p?.pm10, unit: 'µg/m³', limit: 'Good ≤50 · 24h NAAQS 100 µg/m³', si: currentData?.sub_indices?.pm10, desc: 'Coarse dust & road soot' },
+    { key: 'no2', name: 'NO2', value: p?.no2, unit: 'µg/m³', limit: 'Good ≤40 · 24h NAAQS 80 µg/m³', si: currentData?.sub_indices?.no2, desc: 'Vehicular tailpipe emission' },
+    { key: 'so2', name: 'SO2', value: p?.so2, unit: 'µg/m³', limit: 'Good ≤40 · 24h NAAQS 80 µg/m³', si: currentData?.sub_indices?.so2, desc: 'Industrial coal/diesel gas' },
+    { key: 'co', name: 'CO', value: p?.co, unit: 'mg/m³', limit: 'Good ≤1.0 · 8h NAAQS 2.0 mg/m³', si: currentData?.sub_indices?.co, desc: 'Incomplete combustion smoke' },
+    { key: 'o3', name: 'Ozone (O3)', value: p?.o3, unit: 'µg/m³', limit: 'Good ≤50 · 8h NAAQS 100 µg/m³', si: currentData?.sub_indices?.o3, desc: 'Ground photochemical oxidant' },
   ];
 
   return (
@@ -227,7 +258,7 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
                 {currentData?.aqi !== null ? currentData?.aqi : '--'}
               </span>
               <div className="space-y-1">
-                <AqiBadge aqi={currentData?.aqi || null} category={currentData?.category || 'Moderate'} size="lg" />
+                <AqiBadge aqi={currentData?.aqi ?? null} category={currentData?.category || 'Unavailable'} size="lg" />
                 <p className="text-xs text-slate-300 font-medium">
                   {language === 'hi' ? currentData?.advisory_hi : currentData?.advisory_en}
                 </p>
@@ -274,27 +305,68 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
               {t.common.provenance}
             </h4>
             <div className="space-y-1.5 text-xs text-slate-400">
-              <p><strong className="text-slate-300">Methodology:</strong> CPCB NAQI Piecewise Sub-Index</p>
+              <p><strong className="text-slate-300">Standard:</strong> CPCB NAQI Piecewise Sub-Index</p>
               <p><strong className="text-slate-300">Observation Source:</strong> {currentData?.source || 'Unavailable'}</p>
               <p><strong className="text-slate-300">Classification:</strong> {currentData?.provenance || 'Unavailable'}</p>
               {currentData?.observation_type && (
                 <p>
                   <strong className="text-slate-300">Type / Freshness:</strong>{' '}
-                  {currentData.observation_type} ({currentData.freshness_status || 'unknown'})
+                  <span className="uppercase font-semibold text-cyan-300">{currentData.observation_type}</span> ({currentData.freshness_status || 'unknown'})
                 </p>
               )}
-              <p className="text-[11px] text-slate-500 pt-1">
-                Updated: {currentData?.timestamp ? new Date(currentData.timestamp).toLocaleTimeString() : 'Unavailable'}
+              <p className="text-[11px] text-slate-400 pt-1 font-mono tabular-nums">
+                Observed: {currentData?.observation_timestamp ? new Date(currentData.observation_timestamp).toLocaleString('en-IN', { hour12: true }) : currentData?.timestamp ? new Date(currentData.timestamp).toLocaleString('en-IN', { hour12: true }) : 'Unavailable'}
               </p>
             </div>
 
-            <button
-              onClick={() => setIsSimulatorOpen(true)}
-              className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-emerald-500 text-xs font-bold text-emerald-400 transition flex items-center justify-center gap-1.5"
-            >
-              <Sliders className="w-4 h-4" />
-              <span>{language === 'hi' ? 'व्हाट-इफ परिदृश्य सिम्युलेटर' : 'What-If Scenario Simulator'}</span>
-            </button>
+            <div className="space-y-2 pt-1">
+              {onInspectEvidence && currentData && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const obsType = (currentData.observation_type || 'modelled').toLowerCase();
+                    onInspectEvidence(
+                      {
+                        rule_id: 'CPCB_NAQI_MULTI_POLLUTANT',
+                        data_source: currentData.source || 'Unavailable',
+                        observation_timestamp: currentData.observation_timestamp || currentData.timestamp || null,
+                        evaluated_at: new Date().toISOString(),
+                        relevant_pollutant: currentData.dominant_pollutant || 'PM2.5 / PM10',
+                        pollutant_value: currentData.aqi,
+                        pollutant_unit: 'CPCB NAQI',
+                        data_classification:
+                          obsType === 'measured'
+                            ? 'MEASURED'
+                            : obsType === 'forecast'
+                            ? 'FORECAST'
+                            : obsType === 'unavailable'
+                            ? 'UNAVAILABLE'
+                            : 'MODELLED',
+                        calculation_assumptions:
+                          'Indian CPCB NAQI (2014) takes the maximum sub-index across monitored criteria pollutants, requiring PM2.5 or PM10 presence.',
+                        reason: currentData.advisory_en,
+                        confidence: currentData.aqi === null ? 'INSUFFICIENT_DATA' : obsType === 'measured' ? 'HIGH' : 'MODERATE',
+                        limitations:
+                          'Open-Meteo regional CAMS model output is never presented as measured physical CPCB station telemetry. Nearby CAAQMS stations are shown as reference registry locations.',
+                      },
+                      `${currentData.location.name} — Multi-Pollutant NAQI Provenance`
+                    );
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-xs font-bold text-cyan-200 transition flex items-center justify-center gap-1.5"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>{language === 'hi' ? 'एयर एविडेंस लेजर खोलें' : 'Inspect Air Evidence Ledger'}</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => setIsSimulatorOpen(true)}
+                className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-emerald-500 text-xs font-bold text-emerald-400 transition flex items-center justify-center gap-1.5"
+              >
+                <Sliders className="w-4 h-4" />
+                <span>{language === 'hi' ? 'व्हाट-इफ परिदृश्य सिम्युलेटर' : 'What-If Scenario Simulator'}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -320,7 +392,7 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold text-white">{item.name}</span>
-                  {item.si ? (
+                  {item.si !== null && item.si !== undefined ? (
                     <span className="text-xs font-mono font-bold bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">
                       Sub-Index {item.si}
                     </span>
@@ -438,19 +510,34 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
             {language === 'hi' ? 'इंटरैक्टिव ग्राउंड मैप एवं स्टेशन' : 'Interactive Ground Map & CAAQMS Stations'}
           </h4>
           <span className="text-xs text-slate-400 font-mono">
-            {currentData?.location.name} [{currentData?.location.latitude.toFixed(2)}°N, {currentData?.location.longitude.toFixed(2)}°E]
+            {currentData?.location?.name}
+            {typeof currentData?.location?.latitude === 'number' &&
+            Number.isFinite(currentData.location.latitude) &&
+            typeof currentData?.location?.longitude === 'number' &&
+            Number.isFinite(currentData.location.longitude)
+              ? ` [${currentData.location.latitude.toFixed(2)}°N, ${currentData.location.longitude.toFixed(2)}°E]`
+              : ''}
           </span>
         </div>
 
         {/* Map */}
         {currentData && (
-          <AirQualityMap
+          <GoogleAirQualityMap
+            currentCity={currentData.location.name}
             latitude={currentData.location.latitude}
             longitude={currentData.location.longitude}
             cityName={currentData.location.name}
             aqi={currentData.aqi}
             category={currentData.category}
-            stations={currentData.nearby_stations}
+            legacyStations={currentData.nearby_stations}
+            language={language}
+            heightClass="h-80"
+            avatarPreference={avatarPreference}
+            userDisplayName={userDisplayName}
+            userSelectedLocation={userSelectedLocation}
+            onUserLocationSelect={onUserLocationSelect}
+            onUserLocationRemove={onUserLocationRemove}
+            enableUserPin={Boolean(onUserLocationSelect)}
           />
         )}
 

@@ -21,26 +21,44 @@ import {
   fetchCommunityReports,
   generateRwaAdvisory
 } from '../../services/api';
+import {
+  loadCommunityReportsLocal,
+  saveCommunityReportLocal,
+} from '../../services/storage';
 import { translations } from '../../i18n/translations';
 
 interface CommunityActionProps {
   language: Language;
   currentCity: string;
   currentAqi: number | null;
+  currentCategory?: string;
+}
+
+function getCpcbSixTierCategory(aqi: number): string {
+  if (aqi <= 50) return 'Good';
+  if (aqi <= 100) return 'Satisfactory';
+  if (aqi <= 200) return 'Moderate';
+  if (aqi <= 300) return 'Poor';
+  if (aqi <= 400) return 'Very Poor';
+  return 'Severe';
 }
 
 export const CommunityAction: React.FC<CommunityActionProps> = ({
   language,
   currentCity,
   currentAqi,
+  currentCategory,
 }) => {
   const t = translations[language];
+  const isHi = language === 'hi';
 
   // Report Form state
   const [locality, setLocality] = useState('Chandrasekharpur');
   const [hazardType, setHazardType] = useState('waste_burning');
   const [description, setDescription] = useState('');
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [privacyConsent, setPrivacyConsent] = useState<boolean>(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportSuccessId, setReportSuccessId] = useState<string | null>(null);
 
@@ -64,7 +82,20 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
   }, [currentCity, currentAqi]);
 
   const loadReports = () => {
-    fetchCommunityReports(currentCity).then(setReports).catch(console.warn);
+    const localList = loadCommunityReportsLocal<CommunityReport>(currentCity);
+    fetchCommunityReports(currentCity)
+      .then((serverList) => {
+        const seen = new Set<string>();
+        const merged: CommunityReport[] = [];
+        for (const item of [...serverList, ...localList]) {
+          if (!seen.has(item.report_id)) {
+            seen.add(item.report_id);
+            merged.push(item);
+          }
+        }
+        setReports(merged);
+      })
+      .catch(() => setReports(localList));
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,7 +111,16 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReportError(null);
     if (!description.trim()) return;
+    if (!privacyConsent) {
+      setReportError(
+        isHi
+          ? 'कृपया पुष्टि करें कि रिपोर्ट में कोई निजी पारिवारिक जानकारी (फ़ोन, नाम, फ़्लैट नंबर) शामिल नहीं है।'
+          : 'Please confirm the privacy check that no private household names, phone numbers, or flat numbers are included.'
+      );
+      return;
+    }
 
     setIsSubmittingReport(true);
     try {
@@ -90,6 +130,18 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
         hazard_type: hazardType,
         description,
         photo_base64: photoPreview || undefined,
+        privacy_consent: true,
+      });
+
+      saveCommunityReportLocal({
+        report_id: res.report_id,
+        city: currentCity,
+        locality,
+        hazard_type: hazardType,
+        description,
+        timestamp: new Date().toLocaleString('en-IN'),
+        status: 'UNVERIFIED',
+        privacy_verified: true,
       });
 
       setReportSuccessId(res.report_id);
@@ -97,7 +149,7 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
       setPhotoPreview(null);
       loadReports();
     } catch (e) {
-      console.error('Report submission failed', e);
+      setReportError(e instanceof Error ? e.message : 'Report submission failed');
     } finally {
       setIsSubmittingReport(false);
     }
@@ -107,12 +159,16 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
     if (currentAqi === null) return;
     setIsGeneratingAdvisory(true);
     try {
+      const resolvedCategory =
+        currentCategory && currentCategory !== 'Unavailable' && currentCategory !== 'Data Unavailable'
+          ? currentCategory
+          : getCpcbSixTierCategory(currentAqi);
       const res = await generateRwaAdvisory({
         rwa_name: rwaName,
         locality,
         city: currentCity,
         aqi: currentAqi,
-        category: currentAqi > 200 ? 'Poor' : 'Moderate',
+        category: resolvedCategory,
         primary_concern: primaryConcern,
         language,
       });
@@ -130,6 +186,24 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2500);
     }
+  };
+
+  const handleDownloadBulletin = () => {
+    if (!advisoryResult) return;
+    const blob = new Blob(
+      [
+        `${advisoryResult.whatsapp_message}\n\nAction Checklist:\n${advisoryResult.action_checklist
+          .map((c, i) => `${i + 1}. ${c}`)
+          .join('\n')}\n`,
+      ],
+      { type: 'text/plain;charset=utf-8' }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PRANVYRA_RWA_Bulletin_${currentCity.replace(/\s+/g, '_')}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -222,19 +296,47 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
               )}
             </div>
 
+            {/* Explicit Privacy Consent Gate */}
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-900/80 border border-emerald-500/30 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={privacyConsent}
+                onChange={(e) => {
+                  setPrivacyConsent(e.target.checked);
+                  if (e.target.checked) setReportError(null);
+                }}
+                className="mt-0.5 accent-emerald-500"
+              />
+              <span className="text-[11px] text-slate-300 leading-relaxed">
+                <strong className="text-emerald-300 block">
+                  {isHi ? 'गोपनीयता सुरक्षा पुष्टि (अनिवार्य)' : 'Privacy Protection Consent (Required)'}
+                </strong>
+                {isHi
+                  ? 'मैं पुष्टि करता/करती हूँ कि इस सार्वजनिक रिपोर्ट में किसी परिवार का नाम, फ़्लैट नंबर, फ़ोन नंबर या निजी स्वास्थ्य विवरण शामिल नहीं है।'
+                  : 'I confirm this public locality report contains zero household names, flat numbers, phone numbers, email addresses, or private health data.'}
+              </span>
+            </label>
+
+            {reportError && (
+              <div className="p-3 bg-rose-950/40 border border-rose-500/40 rounded-xl text-rose-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{reportError}</span>
+              </div>
+            )}
+
             {reportSuccessId && (
               <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-emerald-300 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
-                  Report registered: <strong>{reportSuccessId}</strong> (Flagged as UNVERIFIED).
+                  Report registered: <strong>{reportSuccessId}</strong> (Privacy-checked · UNVERIFIED).
                 </span>
               </div>
             )}
 
             <button
               type="submit"
-              disabled={isSubmittingReport}
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold tracking-wide transition flex items-center justify-center gap-2"
+              disabled={isSubmittingReport || !privacyConsent}
+              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-bold tracking-wide transition flex items-center justify-center gap-2"
             >
               {isSubmittingReport ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               <span>{t.community.submitReportBtn}</span>
@@ -336,13 +438,28 @@ export const CommunityAction: React.FC<CommunityActionProps> = ({
                 {advisoryResult.whatsapp_message}
               </div>
 
-              <div className="flex justify-end">
+              {advisoryResult.privacy_notice && (
+                <div className="flex items-center gap-2 text-[11px] text-emerald-300 bg-emerald-950/30 border border-emerald-500/30 rounded-lg px-3 py-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>{advisoryResult.privacy_notice}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadBulletin}
+                  className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-2 transition"
+                >
+                  <FileText className="w-4 h-4 text-cyan-400" />
+                  <span>{isHi ? 'बुलेटिन डाउनलोड (.txt)' : 'Download Bulletin (.txt)'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleCopyWhatsApp}
-                  className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white flex items-center gap-2 transition"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-2 transition"
                 >
-                  {isCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                  {isCopied ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
                   <span>{isCopied ? t.common.copied : t.common.copy}</span>
                 </button>
               </div>

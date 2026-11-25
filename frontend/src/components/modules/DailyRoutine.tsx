@@ -26,8 +26,10 @@ import {
 } from 'lucide-react';
 import {
   DailyRoutineResponse,
+  EvidenceRecord,
   TimeSlotGuidance,
   ActivityExposureRecord,
+  WeatherData,
   Language
 } from '../../types';
 import { fetchDailyRoutine, calculatePersonalExposure } from '../../services/api';
@@ -44,14 +46,23 @@ interface DailyRoutineProps {
   city: string;
   aqi: number | null;
   pm25?: number | null;
+  weather?: WeatherData | null;
   language: Language;
+  onInspectEvidence?: (record: EvidenceRecord, title?: string) => void;
 }
 
-export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = null, language }) => {
+export const DailyRoutine: React.FC<DailyRoutineProps> = ({
+  city,
+  aqi,
+  pm25 = null,
+  weather = null,
+  language,
+  onInspectEvidence,
+}) => {
   const t = translations[language];
   const isHi = language === 'hi';
   const [routine, setRoutine] = useState<DailyRoutineResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [_isLoading, setIsLoading] = useState(false);
 
   // Action Tracking State
   const [trackedActions, setTrackedActions] = useState<Record<string, TrackedActionStatus>>(loadTrackedActions);
@@ -60,9 +71,12 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
   const [calcActivity, setCalcActivity] = useState<string>('WALKING');
   const [calcDuration, setCalcDuration] = useState<number>(30);
   const [calcTimeOfDay, setCalcTimeOfDay] = useState<string>('07:00 AM');
+  const [manualPm25, setManualPm25] = useState<string>('');
   const [calcResult, setCalcResult] = useState<ActivityExposureRecord | null>(null);
   const [calcLoading, setCalcLoading] = useState<boolean>(false);
-  const [exposureHistory, setExposureHistory] = useState<ActivityExposureRecord[]>(loadExposureHistory);
+  const [_exposureHistory, setExposureHistory] = useState<ActivityExposureRecord[]>(loadExposureHistory);
+  void _isLoading;
+  void _exposureHistory;
 
   useEffect(() => {
     if (aqi === null) {
@@ -71,11 +85,14 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
       return;
     }
     setIsLoading(true);
-    fetchDailyRoutine(city, aqi)
+    fetchDailyRoutine(city, aqi, undefined, {
+      temperature_c: weather?.temperature_c ?? undefined,
+      wind_speed_kmh: weather?.wind_speed_kmh ?? undefined,
+    })
       .then(setRoutine)
       .catch(console.warn)
       .finally(() => setIsLoading(false));
-  }, [city, aqi]);
+  }, [city, aqi, weather?.temperature_c, weather?.wind_speed_kmh]);
 
   const handleActionStatusChange = (slotId: string, status: 'completed' | 'skipped' | 'rescheduled', reason?: string) => {
     const item: TrackedActionStatus = {
@@ -89,7 +106,11 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
     setTrackedActions((prev) => ({ ...prev, [`${slotId}_act_${slotId}`]: item }));
   };
 
-  const resolvedPm25 = pm25 != null ? pm25 : aqi !== null ? Math.round(aqi * 0.65) : null;
+  const parsedManualPm25 =
+    manualPm25.trim() !== '' && Number.isFinite(Number(manualPm25)) && Number(manualPm25) >= 0
+      ? Number(manualPm25)
+      : null;
+  const resolvedPm25 = pm25 != null ? pm25 : parsedManualPm25;
 
   const handleCalculateExposure = async () => {
     if (resolvedPm25 === null) return;
@@ -193,14 +214,38 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
               Physical model: E = C &times; t (&mu;g&middot;h/m&sup3;) multiplied by ventilation minute-volume (V<sub>E</sub>). Environmental indicator, not internal biological dose.
             </p>
           </div>
-          <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300">
+          <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300 tabular-nums">
             {pm25 != null
-              ? `Live PM2.5: ${pm25} µg/m³`
-              : aqi !== null
-              ? `Est. PM2.5 (from AQI): ~${Math.round(aqi * 0.65)} µg/m³`
-              : 'PM2.5 Telemetry Unavailable'}
+              ? `Modelled PM2.5: ${pm25} µg/m³`
+              : parsedManualPm25 !== null
+              ? `User-Entered PM2.5: ${parsedManualPm25} µg/m³`
+              : 'Insufficient Data: Verified PM2.5 Unavailable'}
           </span>
         </div>
+
+        {pm25 === null && (
+          <div className="bg-amber-950/30 border border-amber-500/35 rounded-xl p-3.5 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <strong className="text-amber-300 block">
+                {isHi ? 'अपर्याप्त PM2.5 डेटा (कोई काल्पनिक अनुमान नहीं)' : 'Insufficient Verified PM2.5 Data (No Fabricated Fallback)'}
+              </strong>
+              <span className="text-amber-100/80">
+                {isHi
+                  ? 'लाइव PM2.5 उपलब्ध नहीं है। सटीक गणना के लिए आप नीचे अपने सेंसर का PM2.5 मान दर्ज कर सकते हैं।'
+                  : 'Live PM2.5 is currently unavailable for this location. PRANVYRA never synthesizes PM2.5 from AQI. Optionally enter your own physical sensor PM2.5 reading:'}
+              </span>
+            </div>
+            <input
+              type="number"
+              min={0}
+              max={1500}
+              placeholder="User PM2.5 µg/m³"
+              value={manualPm25}
+              onChange={(e) => setManualPm25(e.target.value)}
+              className="w-full sm:w-44 bg-slate-900 border border-amber-500/40 rounded-lg px-3 py-2 text-white font-mono text-xs"
+            />
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
           <div>
@@ -251,11 +296,11 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
             <button
               type="button"
               onClick={handleCalculateExposure}
-              disabled={calcLoading}
-              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs tracking-wider transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20"
+              disabled={calcLoading || resolvedPm25 === null}
+              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs tracking-wider transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20"
             >
               {calcLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
-              <span>Calculate Indicator</span>
+              <span>{resolvedPm25 === null ? 'PM2.5 Required' : 'Calculate Indicator'}</span>
             </button>
           </div>
         </div>
@@ -386,11 +431,27 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
                     </button>
                   </div>
 
-                  {trackedActions[actionKey] && (
-                    <span className="text-[10px] text-slate-500 font-mono">
-                      Logged {new Date(trackedActions[actionKey].updated_at).toLocaleTimeString('en-IN')}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {slot.evidence_record && onInspectEvidence && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onInspectEvidence(
+                            slot.evidence_record!,
+                            language === 'hi' ? slot.time_window_hi : slot.time_window
+                          )
+                        }
+                        className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-200 font-semibold transition"
+                      >
+                        {isHi ? 'साक्ष्य देखें' : 'Inspect Evidence'}
+                      </button>
+                    )}
+                    {trackedActions[actionKey] && (
+                      <span className="text-[10px] text-slate-500 font-mono">
+                        Logged {new Date(trackedActions[actionKey].updated_at).toLocaleTimeString('en-IN')}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             );

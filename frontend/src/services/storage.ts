@@ -3,7 +3,10 @@ import {
   ThemeConfig,
   FamilyGuardianProfile,
   IndoorSensorReading,
-  ActivityExposureRecord
+  ActivityExposureRecord,
+  AqiAlertConfig,
+  AvatarPreference,
+  UserSelectedMapLocation,
 } from '../types';
 
 const STORAGE_KEYS = {
@@ -21,6 +24,12 @@ const STORAGE_KEYS = {
   INDOOR_READINGS: 'pranvyra_indoor_readings',
   EXPOSURE_HISTORY: 'pranvyra_exposure_history',
   TRACKED_ACTIONS: 'pranvyra_tracked_actions',
+  TWIN_ACCEPTED_SLOTS: 'pranvyra_twin_accepted_slots',
+  COMMUNITY_REPORTS_LOCAL: 'pranvyra_community_reports_local',
+  AQI_ALERT_CONFIG: 'pranvyra_aqi_alert_config',
+  AVATAR_PREFERENCE: 'pranvyra_map_avatar_preference',
+  MAP_LOCATION_CONSENT: 'pranvyra_map_location_consent',
+  SELECTED_MAP_LOCATION: 'pranvyra_selected_map_location',
 };
 
 const SESSION_KEYS = {
@@ -286,6 +295,12 @@ export function clearAllLocalData(): void {
     localStorage.removeItem(STORAGE_KEYS.INDOOR_READINGS);
     localStorage.removeItem(STORAGE_KEYS.EXPOSURE_HISTORY);
     localStorage.removeItem(STORAGE_KEYS.TRACKED_ACTIONS);
+    localStorage.removeItem(STORAGE_KEYS.TWIN_ACCEPTED_SLOTS);
+    localStorage.removeItem(STORAGE_KEYS.COMMUNITY_REPORTS_LOCAL);
+    localStorage.removeItem(STORAGE_KEYS.AQI_ALERT_CONFIG);
+    localStorage.removeItem(STORAGE_KEYS.AVATAR_PREFERENCE);
+    localStorage.removeItem(STORAGE_KEYS.MAP_LOCATION_CONSENT);
+    localStorage.removeItem(STORAGE_KEYS.SELECTED_MAP_LOCATION);
     resetSessionGreeting();
   } catch (e) {
     console.error('Error clearing local data', e);
@@ -296,7 +311,7 @@ export function clearAllLocalData(): void {
 // Theme & Appearance Customisation
 // ----------------------------------------------------
 export const defaultThemeConfig: ThemeConfig = {
-  mode: 'dark',
+  mode: 'light',
   accent: 'emerald',
   customBgDataUrl: null,
   bgOpacity: 0.25,
@@ -346,9 +361,17 @@ export const defaultGuardianProfile: FamilyGuardianProfile = {
   pregnant_members: false,
   pets: false,
   outdoor_workers: false,
+  household_size: 3,
   commute_mode: 'public_transit',
+  commute_duration_mins: 45,
+  outdoor_exercise_time: 'early_morning',
+  exercise_duration_mins: 40,
+  school_timings: '07:30 - 14:30',
+  work_timings: '08:30 - 19:00',
   cooking_style: 'lpg_exhaust',
-  ventilation_habits: 'afternoon_ventilation',
+  cooking_duration_mins: 60,
+  incense_or_coils: false,
+  ventilation_habits: 'morning_ventilation',
   budget_preference: 'under_500',
 };
 
@@ -481,3 +504,184 @@ export function clearTrackedActions(): void {
     console.error('Error clearing tracked actions', e);
   }
 }
+
+// ----------------------------------------------------
+// Family Air Twin Accepted Routine Slots
+// ----------------------------------------------------
+export function loadTwinAcceptedSlots(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.TWIN_ACCEPTED_SLOTS);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore storage errors
+  }
+  return {};
+}
+
+export function saveTwinAcceptedSlots(map: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.TWIN_ACCEPTED_SLOTS, JSON.stringify(map));
+  } catch (e) {
+    console.error('Error saving accepted twin slots', e);
+  }
+}
+
+// ----------------------------------------------------
+// Community Reports Local Persistence (Offline-resilient)
+// ----------------------------------------------------
+export function loadCommunityReportsLocal<T = any>(city: string): T[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.COMMUNITY_REPORTS_LOCAL);
+    if (!raw) return [];
+    const list = JSON.parse(raw) as Array<Record<string, any>>;
+    return list.filter((item) => String(item.city || '').toLowerCase() === city.toLowerCase()) as T[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCommunityReportLocal(entry: Record<string, any>): void {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.COMMUNITY_REPORTS_LOCAL);
+    const list = raw ? (JSON.parse(raw) as Array<Record<string, any>>) : [];
+    const filtered = list.filter((r) => r.report_id !== entry.report_id);
+    filtered.unshift(entry);
+    localStorage.setItem(STORAGE_KEYS.COMMUNITY_REPORTS_LOCAL, JSON.stringify(filtered.slice(0, 50)));
+  } catch (e) {
+    console.error('Error saving local community report', e);
+  }
+}
+
+// ----------------------------------------------------
+// User-Defined AQI Threshold Alert Configuration
+// ----------------------------------------------------
+export const defaultAqiAlertConfig: AqiAlertConfig = {
+  enabled: true,
+  threshold: 150,
+  showPushToast: true,
+};
+
+export function loadAqiAlertConfig(): AqiAlertConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.AQI_ALERT_CONFIG);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const threshold = Number(parsed.threshold);
+      return {
+        enabled: parsed.enabled !== false,
+        threshold: Number.isFinite(threshold) ? Math.min(450, Math.max(50, Math.round(threshold))) : 150,
+        showPushToast: parsed.showPushToast !== false,
+      };
+    }
+  } catch (e) {
+    console.error('Error loading AQI alert config', e);
+  }
+  return { ...defaultAqiAlertConfig };
+}
+
+export function saveAqiAlertConfig(config: AqiAlertConfig): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.AQI_ALERT_CONFIG, JSON.stringify(config));
+  } catch (e) {
+    console.error('Error saving AQI alert config', e);
+  }
+}
+
+// ----------------------------------------------------
+// Map Avatar Preference (Explicit User Choice Only — Never Inferred from Name)
+// ----------------------------------------------------
+export function loadAvatarPreference(): AvatarPreference {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.AVATAR_PREFERENCE);
+    if (val === 'male' || val === 'female' || val === 'neutral') {
+      return val;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'neutral';
+}
+
+export function saveAvatarPreference(pref: AvatarPreference): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.AVATAR_PREFERENCE, pref);
+  } catch (e) {
+    console.error('Error saving avatar preference', e);
+  }
+}
+
+// ----------------------------------------------------
+// Consent-Gated User-Selected Map Pin Coordinates
+// ----------------------------------------------------
+export function hasMapLocationConsent(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.MAP_LOCATION_CONSENT) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setMapLocationConsent(consented: boolean): void {
+  try {
+    if (consented) {
+      localStorage.setItem(STORAGE_KEYS.MAP_LOCATION_CONSENT, 'true');
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.MAP_LOCATION_CONSENT);
+      localStorage.removeItem(STORAGE_KEYS.SELECTED_MAP_LOCATION);
+    }
+  } catch (e) {
+    console.error('Error updating map location consent', e);
+  }
+}
+
+export function loadSelectedMapLocation(): UserSelectedMapLocation | null {
+  try {
+    if (!hasMapLocationConsent()) return null;
+    const raw = localStorage.getItem(STORAGE_KEYS.SELECTED_MAP_LOCATION);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserSelectedMapLocation>;
+    if (
+      typeof parsed.latitude === 'number' &&
+      typeof parsed.longitude === 'number' &&
+      Number.isFinite(parsed.latitude) &&
+      Number.isFinite(parsed.longitude) &&
+      parsed.latitude >= -90 &&
+      parsed.latitude <= 90 &&
+      parsed.longitude >= -180 &&
+      parsed.longitude <= 180
+    ) {
+      return {
+        latitude: parsed.latitude,
+        longitude: parsed.longitude,
+        selectedAt: parsed.selectedAt || new Date().toISOString(),
+        label: parsed.label || 'User-Selected Location',
+        isVerifiedAddress: false,
+      };
+    }
+  } catch {
+    // ignore parse errors
+  }
+  return null;
+}
+
+export function saveSelectedMapLocation(loc: UserSelectedMapLocation | null): void {
+  try {
+    if (!loc || !hasMapLocationConsent()) {
+      localStorage.removeItem(STORAGE_KEYS.SELECTED_MAP_LOCATION);
+      return;
+    }
+    localStorage.setItem(STORAGE_KEYS.SELECTED_MAP_LOCATION, JSON.stringify(loc));
+  } catch (e) {
+    console.error('Error saving selected map location', e);
+  }
+}
+
+export function clearSelectedMapLocation(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.SELECTED_MAP_LOCATION);
+  } catch (e) {
+    console.error('Error clearing selected map location', e);
+  }
+}
+
+

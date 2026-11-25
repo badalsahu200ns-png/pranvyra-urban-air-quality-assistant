@@ -1,19 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   CloudSun,
-  Thermometer,
   Wind,
   Droplets,
   CloudRain,
   Sunrise,
-  Sunset,
-  AlertCircle,
   TrendingUp,
   RefreshCw,
   Compass,
   Sun,
   ShieldCheck,
-  Info
+  Info,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -23,20 +20,17 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  BarChart,
-  Bar,
-  Legend
 } from 'recharts';
 import {
   Language,
   WeatherCurrentResponse,
   WeatherHourlyResponse,
-  WeatherForecastResponse
+  WeatherForecastResponse,
 } from '../../types';
 import {
   fetchCurrentWeather,
   fetchHourlyWeather,
-  fetchWeatherForecast
+  fetchWeatherForecast,
 } from '../../services/api';
 import { translations } from '../../i18n/translations';
 
@@ -45,6 +39,10 @@ interface WeatherIntelligenceCardProps {
   lat?: number;
   lon?: number;
   language: Language;
+}
+
+function fmtNum(val: unknown, digits: number): string {
+  return typeof val === 'number' && Number.isFinite(val) ? val.toFixed(digits) : '--';
 }
 
 export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = ({
@@ -60,8 +58,10 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
   const [forecastWeather, setForecastWeather] = useState<WeatherForecastResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedView, setSelectedView] = useState<'hourly' | 'daily'>('hourly');
+  const reqSeqRef = useRef<number>(0);
 
-  const loadAllWeatherData = async () => {
+  const loadAllWeatherData = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setIsLoading(true);
     try {
       const [curr, hourly, daily] = await Promise.all([
@@ -69,19 +69,23 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
         fetchHourlyWeather(city, lat, lon),
         fetchWeatherForecast(city, lat, lon),
       ]);
+      if (seq !== reqSeqRef.current) return;
       setCurrentWeather(curr);
       setHourlyWeather(hourly);
       setForecastWeather(daily);
     } catch (e) {
+      if (seq !== reqSeqRef.current) return;
       console.warn('Weather loading error', e);
     } finally {
-      setIsLoading(false);
+      if (seq === reqSeqRef.current) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [city, lat, lon]);
 
   useEffect(() => {
     loadAllWeatherData();
-  }, [city, lat, lon]);
+  }, [loadAllWeatherData]);
 
   const weather = currentWeather?.current || currentWeather?.weather;
   const interaction = currentWeather?.interaction;
@@ -219,10 +223,10 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               </span>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl sm:text-4xl font-black text-white font-['Plus_Jakarta_Sans',sans-serif]">
-                  {weather.temperature_c.toFixed(1)}°
+                  {fmtNum(weather.temperature_c, 1)}°
                 </span>
                 <span className="text-xs text-slate-400 font-medium">
-                  {t.weather.feelsLike}: <strong className="text-amber-300">{weather.apparent_temperature_c.toFixed(1)}°C</strong>
+                  {t.weather.feelsLike}: <strong className="text-amber-300">{fmtNum(weather.apparent_temperature_c, 1)}°C</strong>
                 </span>
               </div>
               <div className="text-xs font-semibold text-emerald-400">
@@ -230,8 +234,8 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               </div>
             </div>
             <div className="text-right space-y-1 font-mono text-[11px] text-slate-400">
-              <div>H: <span className="text-rose-400 font-bold">{weather.temp_max_c.toFixed(0)}°</span></div>
-              <div>L: <span className="text-cyan-400 font-bold">{weather.temp_min_c.toFixed(0)}°</span></div>
+              <div>H: <span className="text-rose-400 font-bold">{fmtNum(weather.temp_max_c, 0)}°</span></div>
+              <div>L: <span className="text-cyan-400 font-bold">{fmtNum(weather.temp_min_c, 0)}°</span></div>
             </div>
           </div>
 
@@ -242,10 +246,10 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               <span className="font-semibold">{t.weather.humidity}</span>
             </div>
             <div className="text-xl font-bold text-white">
-              {weather.relative_humidity}%
+              {weather.relative_humidity != null ? `${weather.relative_humidity}%` : '--'}
             </div>
             <div className="text-[10px] text-slate-400">
-              {weather.relative_humidity > 70 ? 'Moisture haze potential' : 'Comfortable'}
+              {weather.relative_humidity != null && weather.relative_humidity > 70 ? 'Moisture haze potential' : 'Comfortable'}
             </div>
           </div>
 
@@ -256,11 +260,11 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               <span className="font-semibold">{t.weather.windSpeed}</span>
             </div>
             <div className="text-xl font-bold text-white">
-              {weather.wind_speed_kmh.toFixed(1)} <span className="text-xs font-normal text-slate-400">km/h</span>
+              {fmtNum(weather.wind_speed_kmh, 1)} <span className="text-xs font-normal text-slate-400">km/h</span>
             </div>
             <div className="text-[10px] text-slate-400 flex items-center gap-1">
               <Compass className="w-3 h-3 text-slate-500" />
-              <span>{weather.wind_direction_deg}° Direction</span>
+              <span>{weather.wind_direction_deg != null ? `${weather.wind_direction_deg}° Direction` : '--'}</span>
             </div>
           </div>
 
@@ -401,9 +405,9 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
                     {language === 'hi' ? (day.weather_condition_hi || day.weather_condition) : day.weather_condition}
                   </div>
                   <div className="text-xs font-mono flex items-center justify-center gap-2 text-white">
-                    <span className="text-rose-400 font-bold">{day.temp_max_c.toFixed(0)}°</span>
+                    <span className="text-rose-400 font-bold">{fmtNum(day.temp_max_c, 0)}°</span>
                     <span className="text-slate-600">/</span>
-                    <span className="text-cyan-400 font-bold">{day.temp_min_c.toFixed(0)}°</span>
+                    <span className="text-cyan-400 font-bold">{fmtNum(day.temp_min_c, 0)}°</span>
                   </div>
                   <div className="text-[10px] text-blue-400 pt-0.5">
                     💧 {day.precipitation_probability_max}% rain

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, ExternalLink, ShieldCheck, Heart } from 'lucide-react';
+import { Mail, ExternalLink, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
 import { Language } from '../../types';
 
@@ -9,32 +9,33 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ language, onOpenContact }) => {
+  const isHi = language === 'hi';
   return (
-    <footer className="w-full bg-[#080E21] border-t border-slate-800 text-slate-400 py-10 px-4 sm:px-6 lg:px-8 mt-16">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-        {/* Col 1: Brand & Tagline */}
-        <div className="md:col-span-2 space-y-3">
-          <Logo size="md" showTagline={true} />
-          <p className="text-xs text-slate-400 max-w-md leading-relaxed">
-            India's Personal & Community Clean-Air Intelligence Platform. Built to protect families, commuters, schools, and Resident Welfare Associations (RWAs) from urban air pollution through genuine environmental data, tailored routines, and conversational GenAI.
+    <footer className="w-full bg-white dark:bg-[#132220] border-t border-[#E3EAE5] dark:border-[#25403B] text-[#64736F] dark:text-[#A9BCB7] py-8 px-4 sm:px-6 mt-12">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 pb-6">
+        <div className="md:col-span-2 space-y-2.5">
+          <Logo size="sm" showTagline={true} />
+          <p className="text-xs leading-relaxed max-w-md">
+            {isHi
+              ? 'भारत का पारदर्शी, साक्ष्य-आधारित पारिवारिक एवं सामुदायिक वायु गुणवत्ता निर्णय मंच।'
+              : "India's evidence-backed environmental intelligence and household air-protection platform built on transparent data provenance and CPCB NAQI standards."}
           </p>
-          <div className="flex items-center gap-2 text-xs text-emerald-400 pt-1">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Adheres to Central Pollution Control Board (CPCB) NAQI Guidelines</span>
+          <div className="flex items-center gap-1.5 text-xs text-[#164E48] dark:text-[#B8E36A] font-medium pt-0.5">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>Central Pollution Control Board (CPCB) NAQI Methodology</span>
           </div>
         </div>
 
-        {/* Col 2: Creator Profile */}
-        <div className="space-y-2">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            {language === 'hi' ? 'निर्माता' : 'Platform Creator'}
+        <div className="space-y-1.5 text-xs">
+          <h4 className="font-bold text-[#172321] dark:text-white">
+            {isHi ? 'निर्माता' : 'Platform Creator'}
           </h4>
-          <p className="text-sm font-semibold text-white">Badal Kumar Sahu</p>
-          <p className="text-xs text-slate-400">PromptWars Virtual — Challenge 06</p>
-          <div className="space-y-1.5 pt-1 text-xs">
+          <p className="font-semibold text-[#172321] dark:text-white">Badal Kumar Sahu</p>
+          <p>PromptWars Virtual — Challenge 06</p>
+          <div className="space-y-1 pt-1">
             <a
               href="mailto:badalsahu200ns@gmail.com"
-              className="text-emerald-400 hover:underline flex items-center gap-1.5"
+              className="text-[#164E48] dark:text-[#B8E36A] hover:underline flex items-center gap-1.5"
             >
               <Mail className="w-3.5 h-3.5" />
               badalsahu200ns@gmail.com
@@ -43,49 +44,39 @@ export const Footer: React.FC<FooterProps> = ({ language, onOpenContact }) => {
               href="https://badalsahu200ns-png.github.io/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-cyan-400 hover:underline flex items-center gap-1.5"
+              className="text-[#247C70] dark:text-[#A9BCB7] hover:underline flex items-center gap-1.5"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               badalsahu200ns-png.github.io
             </a>
-            <a
-              href="https://linkedin.com/in/badalsahu200ns"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-cyan-400 hover:underline flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              linkedin.com/in/badalsahu200ns
-            </a>
           </div>
         </div>
 
-        {/* Col 3: Quick Links & Contact Trigger */}
-        <div className="space-y-2">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            {language === 'hi' ? 'सहायता एवं संपर्क' : 'Support & Contact'}
+        <div className="space-y-2 text-xs">
+          <h4 className="font-bold text-[#172321] dark:text-white">
+            {isHi ? 'सहायता एवं संपर्क' : 'Support & Feedback'}
           </h4>
-          <p className="text-xs text-slate-400">
-            {language === 'hi'
+          <p>
+            {isHi
               ? 'सुझाव, बग रिपोर्ट या सहयोग के लिए संपर्क करें।'
-              : 'Submit suggestions, bug reports, or partner with PRANVYRA.'}
+              : 'Share product feedback, data provenance notes, or community inquiries.'}
           </p>
           <button
+            type="button"
             onClick={onOpenContact}
-            className="mt-2 px-4 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#164E48] hover:bg-[#103B36] text-white font-semibold transition-colors"
           >
-            <Mail className="w-3.5 h-3.5" />
-            <span>CONTACT & FEEDBACK</span>
+            <Mail className="w-3.5 h-3.5 text-[#B8E36A]" />
+            <span>{isHi ? 'संपर्क करें' : 'Contact & Feedback'}</span>
           </button>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-3">
-        <p>© 2026 PRANVYRA. Zero Auth • Open Environmental Intelligence • India-First.</p>
-        <p className="flex items-center gap-1">
-          Developed with <Heart className="w-3 h-3 text-rose-500 inline fill-rose-500" /> for Indian Communities.
-        </p>
+      <div className="max-w-7xl mx-auto pt-4 border-t border-[#E3EAE5] dark:border-[#25403B] flex flex-col sm:flex-row items-center justify-between text-xs text-[#899691] gap-2">
+        <p>© 2026 PRANVYRA · Environmental decision support, not clinical medical advice.</p>
+        <p>India-First Clean Air Intelligence</p>
       </div>
     </footer>
   );
 };
+

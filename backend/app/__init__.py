@@ -1,1 +1,0 @@
-# PRANVYRA Backend Application Package

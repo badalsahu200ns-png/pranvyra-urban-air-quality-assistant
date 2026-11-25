@@ -21,14 +21,18 @@ import {
   GreetingResponseData,
   FamilyGuardianProfile,
   FamilyGuardianResponse,
+  FamilyTwinResponse,
+  HourlyForecastPoint,
   IndoorSensorReading,
   RoomEvaluationResponse,
   ActivityExposureRecord,
-  RouteComparisonResponse
+  RouteComparisonResponse,
+  MapStationsResponse,
+  MapsClientConfig,
 } from '../types';
 import { generateClientGreeting } from './greeting';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
 async function extractErrorDetail(res: Response, fallbackMsg: string): Promise<string> {
   try {
@@ -112,6 +116,156 @@ export async function fetchFamilyPlan(profile: FamilyProfile, aqi: number = 145)
   return await res.json();
 }
 
+export async function fetchSupportedCities(): Promise<
+  Array<{ name: string; state: string; lat: number; lon: number }>
+> {
+  try {
+    const res = await fetch(`${API_BASE}/api/air-quality/cities`);
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
+}
+
+let cachedMapsConfig: MapsClientConfig | null = null;
+
+function sanitizeClientMapId(rawMapId: string | undefined, apiKey: string): string {
+  const candidate = (rawMapId || '').trim();
+  if (!candidate) return 'DEMO_MAP_ID';
+  const lower = candidate.toLowerCase();
+  if (
+    candidate === apiKey ||
+    candidate.startsWith('AIza') ||
+    /\s/.test(candidate) ||
+    lower.includes('your_map_id') ||
+    lower.includes('your_google_maps') ||
+    lower.includes('placeholder') ||
+    lower === 'undefined' ||
+    lower === 'null'
+  ) {
+    return 'DEMO_MAP_ID';
+  }
+  return candidate;
+}
+
+export async function fetchMapsClientConfig(): Promise<MapsClientConfig> {
+  const envKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+  const envMapId = sanitizeClientMapId(import.meta.env.VITE_GOOGLE_MAPS_MAP_ID, envKey);
+  if (envKey) {
+    return {
+      apiKey: envKey,
+      mapId: envMapId,
+      configured: true,
+    };
+  }
+  if (cachedMapsConfig && cachedMapsConfig.configured) {
+    return cachedMapsConfig;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/maps/config`);
+    if (res.status === 429) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+    if (!res.ok) {
+      return { apiKey: '', mapId: envMapId, configured: false };
+    }
+    const data = (await res.json()) as Partial<MapsClientConfig>;
+    const resolvedKey = typeof data.apiKey === 'string' ? data.apiKey.trim() : '';
+    const cfg: MapsClientConfig = {
+      apiKey: resolvedKey,
+      mapId: sanitizeClientMapId(typeof data.mapId === 'string' ? data.mapId : envMapId, resolvedKey),
+      configured: Boolean(data.configured && resolvedKey),
+    };
+    if (cfg.configured) {
+      cachedMapsConfig = cfg;
+    }
+    return cfg;
+  } catch {
+    return { apiKey: '', mapId: envMapId, configured: false };
+  }
+}
+
+export async function fetchMapStations(
+  city?: string,
+  lat?: number,
+  lon?: number,
+  signal?: AbortSignal
+): Promise<MapStationsResponse> {
+  try {
+    const qs = new URLSearchParams();
+    if (city && city.trim()) qs.set('city', city.trim());
+    if (typeof lat === 'number' && Number.isFinite(lat) && typeof lon === 'number' && Number.isFinite(lon)) {
+      qs.set('lat', String(lat));
+      qs.set('lon', String(lon));
+    }
+    const res = await fetch(`${API_BASE}/api/air-quality/stations?${qs.toString()}`, { signal });
+    if (res.status === 429) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res, 'Station telemetry lookup failed');
+      return {
+        status: res.status === 404 ? 'not_found' : 'error',
+        error_detail: detail,
+        location: null,
+        stations: [],
+        source_summary: 'Unavailable',
+        retrieved_at: new Date().toISOString(),
+        warnings: [detail],
+      };
+    }
+    const data = (await res.json()) as MapStationsResponse & { error?: { status?: string } };
+    if (data?.error?.status === 'RESOURCE_EXHAUSTED') {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+    return data;
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    return {
+      status: 'unavailable',
+      error_detail: 'Station monitoring API is currently unreachable.',
+      location: null,
+      stations: [],
+      source_summary: 'Unavailable',
+      retrieved_at: new Date().toISOString(),
+      warnings: ['Backend station service is unreachable.'],
+    };
+  }
+}
+
+export async function fetchFamilyAirTwin(payload: {
+  city: string;
+  aqi?: number | null;
+  category?: string;
+  pm25?: number | null;
+  pm10?: number | null;
+  dominant_pollutant?: string;
+  observation_timestamp?: string | null;
+  observation_type?: string;
+  source_attribution?: string;
+  hourly_trends?: HourlyForecastPoint[];
+  weather?: {
+    temperature_c?: number | null;
+    relative_humidity?: number | null;
+    wind_speed_kmh?: number | null;
+  } | null;
+  profile: FamilyGuardianProfile;
+}): Promise<FamilyTwinResponse> {
+  const res = await fetch(`${API_BASE}/api/family-planner/twin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res, 'Failed to build Family Air Twin');
+    throw new Error(detail);
+  }
+  return await res.json();
+}
+
 export async function fetchFamilyGuardianPlan(
   profile: FamilyGuardianProfile,
   aqi: number = 145,
@@ -132,7 +286,31 @@ export async function fetchRoomEvaluation(reading: IndoorSensorReading): Promise
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(reading),
   });
-  if (!res.ok) throw new Error('Failed to evaluate indoor reading');
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res, 'Failed to evaluate indoor reading');
+    throw new Error(detail);
+  }
+  return await res.json();
+}
+
+export async function submitIndoorPhotoAssessment(
+  roomName: string,
+  photoBase64?: string
+): Promise<{
+  room_name: string;
+  analysis_mode: string;
+  observations: string[];
+  disclaimer: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/indoor-air/photo-assessment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room_name: roomName, photo_base64: photoBase64 }),
+  });
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res, 'Photo assessment failed');
+    throw new Error(detail);
+  }
   return await res.json();
 }
 
@@ -152,32 +330,47 @@ export async function calculatePersonalExposure(payload: {
   return await res.json();
 }
 
-export async function compareRoutes(payload: {
-  origin: string;
-  destination: string;
-  travel_mode: string;
-  departure_time: string;
-}): Promise<RouteComparisonResponse> {
-  const res = await fetch(`${API_BASE}/api/routing/compare`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+export async function compareRoutes(
+  payload: {
+    origin: string;
+    destination: string;
+    travel_mode: string;
+    departure_time: string;
+  },
+  signal?: AbortSignal
+): Promise<RouteComparisonResponse> {
+  const buildUnavailableRouteComparison = (detail: string): RouteComparisonResponse => ({
+    origin: payload.origin,
+    destination: payload.destination,
+    departure_time: payload.departure_time,
+    travel_mode: payload.travel_mode as any,
+    routes: [],
+    recommended_route_id: null,
+    comparison_methodology: 'AirSafe C * t comparison requires route geometry and live station coverage.',
+    limitations_disclosure: detail,
+    has_sufficient_coverage: false,
   });
-  if (!res.ok) {
-    const detail = await extractErrorDetail(res, 'Route comparison failed');
-    return {
-      origin: payload.origin,
-      destination: payload.destination,
-      departure_time: payload.departure_time,
-      travel_mode: payload.travel_mode as any,
-      routes: [],
-      recommended_route_id: null,
-      comparison_methodology: 'AirSafe C * t comparison requires route geometry and live station coverage.',
-      limitations_disclosure: detail,
-      has_sufficient_coverage: false,
-    };
+
+  try {
+    const res = await fetch(`${API_BASE}/api/routing/compare`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res, 'Route comparison failed');
+      return buildUnavailableRouteComparison(detail);
+    }
+    return await res.json();
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    return buildUnavailableRouteComparison(
+      'Unable to reach the routing comparison service right now. Please verify the backend server is running and retry.'
+    );
   }
-  return await res.json();
 }
 
 export async function fetchIndoorAudit(payload: {
@@ -349,7 +542,17 @@ export async function consultAICopilot(
   language: 'en' | 'hi' = 'en',
   contextLocation: string = 'Bhubaneswar',
   contextAqi?: number | null,
-  contextProfile?: FamilyProfile
+  contextProfile?: FamilyProfile | FamilyGuardianProfile,
+  extraContext?: {
+    pm25?: number | null;
+    category?: string;
+    dominantPollutant?: string;
+    observationType?: string;
+    provenance?: string;
+    twinSummary?: unknown;
+    evidenceRules?: unknown[];
+    indoorSummary?: unknown;
+  }
 ): Promise<CopilotChatResponse> {
   const res = await fetch(`${API_BASE}/api/copilot/chat`, {
     method: 'POST',
@@ -359,11 +562,20 @@ export async function consultAICopilot(
       language,
       context_location: contextLocation,
       context_aqi: contextAqi ?? undefined,
+      context_pm25: extraContext?.pm25 ?? undefined,
+      context_category: extraContext?.category ?? undefined,
+      context_dominant_pollutant: extraContext?.dominantPollutant ?? undefined,
+      context_observation_type: extraContext?.observationType ?? undefined,
+      context_provenance: extraContext?.provenance ?? undefined,
       context_profile: contextProfile,
+      context_twin_summary: extraContext?.twinSummary ?? undefined,
+      context_evidence_rules: extraContext?.evidenceRules ?? undefined,
+      context_indoor_summary: extraContext?.indoorSummary ?? undefined,
     }),
   });
   if (!res.ok) {
-    throw new Error('AI Copilot request encountered an issue');
+    const detail = await extractErrorDetail(res, 'AI Copilot request encountered an issue');
+    throw new Error(detail);
   }
   return await res.json();
 }
@@ -374,13 +586,17 @@ export async function postCommunityReport(payload: {
   hazard_type: string;
   description: string;
   photo_base64?: string;
-}): Promise<{ report_id: string; status: string; disclaimer: string }> {
+  privacy_consent?: boolean;
+}): Promise<{ report_id: string; status: string; disclaimer: string; privacy_verified?: boolean }> {
   const res = await fetch(`${API_BASE}/api/community/report`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error('Report submission failed');
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res, 'Report submission failed');
+    throw new Error(detail);
+  }
   return await res.json();
 }
 

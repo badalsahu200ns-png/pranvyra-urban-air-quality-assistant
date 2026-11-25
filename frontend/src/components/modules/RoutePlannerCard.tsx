@@ -1,18 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Navigation,
   Footprints,
   Bike,
   Car,
-  Shield,
   Clock,
   MapPin,
-  TrendingDown,
   AlertTriangle,
   RefreshCw,
   Info,
   CheckCircle2,
-  Radio
+  Radio,
 } from 'lucide-react';
 import { RouteComparisonResponse, RouteOption, Language } from '../../types';
 import { compareRoutes } from '../../services/api';
@@ -22,37 +20,118 @@ interface RoutePlannerCardProps {
   language: Language;
 }
 
+const CITY_ROUTE_DEFAULTS: Record<string, { origin: string; destination: string }> = {
+  bhubaneswar: { origin: 'Patia, Bhubaneswar', destination: 'Master Canteen, Bhubaneswar' },
+  delhi: { origin: 'Connaught Place, Delhi', destination: 'Noida Sector 62' },
+  mumbai: { origin: 'Bandra Kurla Complex, Mumbai', destination: 'Nariman Point, Mumbai' },
+  bengaluru: { origin: 'Indiranagar, Bengaluru', destination: 'Whitefield, Bengaluru' },
+  bangalore: { origin: 'Indiranagar, Bengaluru', destination: 'Whitefield, Bengaluru' },
+  kolkata: { origin: 'Salt Lake Sector V, Kolkata', destination: 'Park Street, Kolkata' },
+  chennai: { origin: 'T. Nagar, Chennai', destination: 'OMR Perungudi, Chennai' },
+  hyderabad: { origin: 'Hitech City, Hyderabad', destination: 'Banjara Hills, Hyderabad' },
+  pune: { origin: 'Hinjewadi Phase 1, Pune', destination: 'Shivajinagar, Pune' },
+  lucknow: { origin: 'Gomti Nagar, Lucknow', destination: 'Hazratganj, Lucknow' },
+  patna: { origin: 'Boring Road, Patna', destination: 'Gandhi Maidan, Patna' },
+};
+
+function getDefaultEndpoints(city: string): { origin: string; destination: string } {
+  const cleaned = (city || 'Bhubaneswar').trim();
+  const preset = CITY_ROUTE_DEFAULTS[cleaned.toLowerCase()];
+  if (preset) return preset;
+  return { origin: `City Center, ${cleaned}`, destination: `Railway Station, ${cleaned}` };
+}
+
 export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity, language }) => {
-  const [origin, setOrigin] = useState<string>(
-    currentCity.toLowerCase() === 'delhi' ? 'Connaught Place, Delhi' : `Patia, ${currentCity}`
-  );
-  const [destination, setDestination] = useState<string>(
-    currentCity.toLowerCase() === 'delhi' ? 'Noida Sector 62' : `Master Canteen, ${currentCity}`
-  );
+  const initialEndpoints = getDefaultEndpoints(currentCity);
+  const [origin, setOrigin] = useState<string>(initialEndpoints.origin);
+  const [destination, setDestination] = useState<string>(initialEndpoints.destination);
   const [travelMode, setTravelMode] = useState<'WALKING' | 'CYCLING' | 'DRIVING'>('WALKING');
   const [departureTime, setDepartureTime] = useState<string>('08:30 AM');
   const [routeResult, setRouteResult] = useState<RouteComparisonResponse | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const runCompare = useCallback(
+    async (params: {
+      origin: string;
+      destination: string;
+      travelMode: 'WALKING' | 'CYCLING' | 'DRIVING';
+      departureTime: string;
+    }) => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setIsLoading(true);
+      setRouteError(null);
+      try {
+        const res = await compareRoutes(
+          {
+            origin: params.origin,
+            destination: params.destination,
+            travel_mode: params.travelMode,
+            departure_time: params.departureTime,
+          },
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setRouteResult(res);
+        }
+      } catch (e: unknown) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setRouteError(
+            language === 'hi'
+              ? 'मार्ग तुलना सेवा से संपर्क नहीं हो सका। कृपया पुनः प्रयास करें।'
+              : 'Unable to reach route comparison service. Please retry.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [language]
+  );
 
   useEffect(() => {
-    handleCompare();
+    const next = getDefaultEndpoints(currentCity);
+    setOrigin(next.origin);
+    setDestination(next.destination);
+    runCompare({
+      origin: next.origin,
+      destination: next.destination,
+      travelMode,
+      departureTime,
+    });
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+    // Re-run automatically when selected city changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentCity]);
 
-  const handleCompare = async () => {
-    setIsLoading(true);
-    try {
-      const res = await compareRoutes({
-        origin,
-        destination,
-        travel_mode: travelMode,
-        departure_time: departureTime,
-      });
-      setRouteResult(res);
-    } catch (e) {
-      console.error('Route comparison error', e);
-    } finally {
-      setIsLoading(false);
+  const handleCompare = () => {
+    const trimmedOrigin = origin.trim();
+    const trimmedDestination = destination.trim();
+    if (!trimmedOrigin || !trimmedDestination) {
+      setRouteError(
+        language === 'hi'
+          ? 'कृपया तुलना करने से पहले प्रारंभिक और गंतव्य दोनों स्थान दर्ज करें।'
+          : 'Please enter both an origin and a destination before comparing routes.'
+      );
+      return;
     }
+    runCompare({
+      origin: trimmedOrigin,
+      destination: trimmedDestination,
+      travelMode,
+      departureTime: departureTime.trim() || 'Now',
+    });
   };
 
   const travelModes: { key: 'WALKING' | 'CYCLING' | 'DRIVING'; label: string; icon: React.ReactNode }[] = [
@@ -89,7 +168,7 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
               type="button"
               onClick={() => {
                 setTravelMode(m.key);
-                setTimeout(handleCompare, 50);
+                runCompare({ origin, destination, travelMode: m.key, departureTime });
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 travelMode === m.key
@@ -156,6 +235,26 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
           </button>
         </div>
       </div>
+
+      {/* Inline Route Error Notice */}
+      {routeError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+            <span>{routeError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={handleCompare}
+            className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-100 font-semibold shrink-0 transition"
+          >
+            {language === 'hi' ? 'पुनः प्रयास' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       {/* Comparison Results */}
       {routeResult && (

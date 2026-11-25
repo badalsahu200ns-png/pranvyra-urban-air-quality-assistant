@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -7,35 +8,49 @@ export default {
   theme: {
     extend: {
       colors: {
+        pranvyra: {
+          canvas: '#F7F9F6',
+          card: '#FFFFFF',
+          secondary: '#F0F4F0',
+          border: '#E3EAE5',
+          muted: '#EAF0EC',
+          brand: '#164E48',
+          teal: '#247C70',
+          darkTeal: '#103B36',
+          mutedGreen: '#47716B',
+          accent: '#B8E36A',
+          accentHover: '#A6D451',
+          ink: '#172321',
+          inkSecondary: '#64736F',
+          inkMuted: '#899691',
+        },
         navy: {
           900: '#0B132B',
           800: '#1C2541',
           700: '#3A506B',
         },
         forest: {
-          900: '#0F2A1D',
-          800: '#1B4332',
-          700: '#2D6A4F',
-          600: '#40916C',
+          900: '#103B36',
+          800: '#164E48',
+          700: '#247C70',
+          600: '#47716B',
           500: '#52B788',
         },
-        emerald: {
-          500: '#10B981',
-          600: '#059669',
-        },
         aqi: {
-          good: '#10B981',
+          good: '#16A34A',
           satisfactory: '#84CC16',
-          moderate: '#F59E0B',
+          moderate: '#EAB308',
           poor: '#F97316',
-          verypoor: '#EF4444',
+          verypoor: '#DC2626',
           severe: '#7F1D1D',
-        }
+          info: '#2563EB',
+        },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Manrope', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
     },
   },
   plugins: [],
-}
+};

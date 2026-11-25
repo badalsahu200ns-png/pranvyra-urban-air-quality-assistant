@@ -2,27 +2,70 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-canvas: #F7F9F6;
+  --bg-card: #FFFFFF;
+  --bg-secondary: #F0F4F0;
+  --bg-muted: #EAF0EC;
+  --border-subtle: #E3EAE5;
+  --brand-primary: #164E48;
+  --brand-secondary: #247C70;
+  --brand-dark: #103B36;
+  --brand-muted: #47716B;
+  --accent-primary: #B8E36A;
+  --accent-hover: #A6D451;
+  --text-primary: #172321;
+  --text-secondary: #64736F;
+  --text-muted: #899691;
+}
+
+.dark {
+  --bg-canvas: #0D1716;
+  --bg-card: #132220;
+  --bg-secondary: #182C29;
+  --bg-muted: #1E3531;
+  --border-subtle: #25403B;
+  --text-primary: #F1F6F4;
+  --text-secondary: #A9BCB7;
+  --text-muted: #7C948E;
+}
+
 @layer base {
+  html {
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
   body {
-    @apply bg-[#0B132B] text-slate-100 antialiased;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    @apply antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid #247C70;
+    outline-offset: 2px;
   }
 }
 
-/* Custom subtle scrollbar */
+/* Subtle domain-matched scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B132B;
+  background: var(--bg-secondary);
 }
 ::-webkit-scrollbar-thumb {
-  background: #1C2541;
+  background: #C4D4CC;
   border-radius: 9999px;
 }
+.dark ::-webkit-scrollbar-thumb {
+  background: #2C4A45;
+}
 ::-webkit-scrollbar-thumb:hover {
-  background: #2D6A4F;
+  background: #247C70;
 }
 
 @keyframes fadeIn {
@@ -37,7 +80,16 @@
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s ease-out forwards;
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -47,3 +99,108 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Light-first harmonization for preserved legacy dark modules
+ * Scoped strictly to .pranvyra-legacy-surface (never applied to redesigned light-native components)
+ * Preserves white text on solid brand/status buttons.
+ */
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#0F1E36\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#131D36\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#11192E\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#0E172E\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#122442\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#0B132B\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#0A1124\],
+:root:not(.dark) .pranvyra-legacy-surface .bg-\[\#091022\] {
+  background-color: #FFFFFF;
+  border-color: #E3EAE5;
+  color: #172321;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-900,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-900\/80,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-900\/70,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-900\/60,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-900\/50,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-950\/50,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-950\/40 {
+  background-color: #F0F4F0;
+  border-color: #E3EAE5;
+  color: #172321;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-800,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-800\/80,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-800\/60,
+:root:not(.dark) .pranvyra-legacy-surface .bg-slate-800\/50 {
+  background-color: #EAF0EC;
+  border-color: #D5E0D9;
+  color: #172321;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .border-slate-800,
+:root:not(.dark) .pranvyra-legacy-surface .border-slate-800\/80,
+:root:not(.dark) .pranvyra-legacy-surface .border-slate-700,
+:root:not(.dark) .pranvyra-legacy-surface .border-slate-700\/80 {
+  border-color: #E3EAE5;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .text-white:not(button.bg-emerald-500):not(button.bg-emerald-600):not(button.bg-cyan-600):not(button.bg-rose-600):not(button.bg-amber-600):not(.preserve-white) {
+  color: #172321;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .text-slate-100,
+:root:not(.dark) .pranvyra-legacy-surface .text-slate-200 {
+  color: #172321;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .text-slate-300,
+:root:not(.dark) .pranvyra-legacy-surface .text-slate-400 {
+  color: #64736F;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .text-emerald-300,
+:root:not(.dark) .pranvyra-legacy-surface .text-emerald-400 {
+  color: #164E48;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .text-cyan-300,
+:root:not(.dark) .pranvyra-legacy-surface .text-cyan-400 {
+  color: #247C70;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface .text-amber-200,
+:root:not(.dark) .pranvyra-legacy-surface .text-amber-300,
+:root:not(.dark) .pranvyra-legacy-surface .text-amber-400 {
+  color: #B45309;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface input,
+:root:not(.dark) .pranvyra-legacy-surface select,
+:root:not(.dark) .pranvyra-legacy-surface textarea {
+  background-color: #FFFFFF;
+  color: #172321;
+  border-color: #D0DCD5;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface button.bg-emerald-500,
+:root:not(.dark) .pranvyra-legacy-surface button.bg-emerald-600 {
+  background-color: #164E48;
+  color: #FFFFFF;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface button.bg-emerald-500:hover,
+:root:not(.dark) .pranvyra-legacy-surface button.bg-emerald-600:hover {
+  background-color: #103B36;
+}
+
+:root:not(.dark) .pranvyra-legacy-surface button.bg-emerald-500 *,
+:root:not(.dark) .pranvyra-legacy-surface button.bg-emerald-600 * {
+  color: #FFFFFF;
+}
+

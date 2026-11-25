@@ -1,14 +1,18 @@
 export type Language = 'en' | 'hi';
 
-export type NavTab = 
+export type NavTab =
   | 'overview'
   | 'air-intelligence'
+  | 'live-map'
   | 'family-planner'
+  | 'air-to-action'
   | 'indoor-air'
   | 'daily-routine'
+  | 'community'
   | 'green-impact'
+  | 'evidence-ledger'
   | 'ai-copilot'
-  | 'community';
+  | 'settings';
 
 export interface LocationInfo {
   name: string;
@@ -194,13 +198,30 @@ export interface IndoorMitigationItem {
   caution_note?: string;
 }
 
+export interface EvidenceRecord {
+  rule_id: string;
+  data_source: string;
+  observation_timestamp: string | null;
+  evaluated_at: string;
+  relevant_pollutant: string;
+  pollutant_value: number | null;
+  pollutant_unit: string;
+  data_classification: 'MEASURED' | 'MODELLED' | 'FORECAST' | 'USER_INPUT' | 'QUALITATIVE' | 'UNAVAILABLE';
+  calculation_assumptions: string;
+  reason: string;
+  confidence: 'HIGH' | 'MODERATE' | 'LOW' | 'INSUFFICIENT_DATA';
+  limitations: string;
+}
+
 export interface IndoorAirAuditResponse {
   room_type: string;
+  assessment_type?: string;
   estimated_risk_score: number;
   estimated_risk_label: string;
   color: string;
   sensor_notice: string;
   plant_nuance_note: string;
+  evidence_record?: EvidenceRecord;
   interventions_by_budget: Record<string, IndoorMitigationItem[]>;
 }
 
@@ -214,6 +235,7 @@ export interface TimeSlotGuidance {
   activity_type: string;
   outdoor_suitability: 'Safe' | 'Caution' | 'Avoid' | 'Strictly Avoid' | 'Safe (Indoors)';
   scientific_why: string;
+  evidence_record?: EvidenceRecord;
 }
 
 export interface DailyRoutineResponse {
@@ -254,10 +276,13 @@ export interface CopilotChatResponse {
   language: string;
   current_evidence?: CopilotEvidence;
   recommendations: string[];
+  cited_rule_ids?: string[];
   explanation: string;
   confidence_and_limitations: string;
   sources: string[];
   tool_calls_executed: string[];
+  engine_mode?: 'gemini_verified' | 'deterministic_fallback';
+  fallback_reason?: string | null;
 }
 
 export interface CommunityReport {
@@ -268,12 +293,15 @@ export interface CommunityReport {
   description: string;
   timestamp: string;
   status: 'UNVERIFIED' | 'VALIDATED';
+  privacy_verified?: boolean;
 }
 
 export interface RwaAdvisoryResponse {
   rwa_name: string;
+  aqi_category_verified?: string;
   whatsapp_message: string;
   action_checklist: string[];
+  privacy_notice?: string;
   generated_at: string;
 }
 
@@ -484,7 +512,7 @@ export interface ThemeConfig {
   highContrast: boolean;
 }
 
-// Family Air Guardian
+// Family Air Guardian & Family Air Twin
 export interface GuardianAction {
   id: string;
   title: string;
@@ -502,6 +530,7 @@ export interface GuardianAction {
   scientific_evidence: string;
   source_timestamp: string;
   limitations: string;
+  evidence_record?: EvidenceRecord;
 }
 
 export interface FamilyGuardianProfile {
@@ -513,15 +542,89 @@ export interface FamilyGuardianProfile {
   pregnant_members: boolean;
   pets: boolean;
   outdoor_workers: boolean;
+  household_size?: number;
   school_timings?: string;
   work_timings?: string;
   commute_mode?: 'two_wheeler' | 'public_transit' | 'car' | 'walking_cycling' | 'work_from_home';
+  commute_duration_mins?: number;
   outdoor_exercise_time?: 'early_morning' | 'afternoon' | 'evening' | 'night' | 'none';
+  exercise_duration_mins?: number;
   walking_schedule?: string;
   cooking_style?: 'lpg_exhaust' | 'lpg_no_exhaust' | 'chulha_solid_fuel';
+  cooking_duration_mins?: number;
   incense_or_coils?: boolean;
   ventilation_habits?: 'closed_windows' | 'morning_ventilation' | 'afternoon_ventilation' | 'always_open';
   budget_preference?: 'zero' | 'under_500' | 'under_1000' | 'under_5000' | 'above_5000';
+}
+
+export interface RoutineComparisonSlot {
+  slot_id: string;
+  label_en: string;
+  label_hi: string;
+  time_block: string;
+  current_routine_en: string;
+  current_routine_hi: string;
+  recommended_routine_en: string;
+  recommended_routine_hi: string;
+  change_summary_en: string;
+  change_summary_hi: string;
+  cost_tier: 'FREE' | 'UNDER_500' | 'MODERATE';
+  estimated_cost_inr: number;
+  cost_label: string;
+  priority: 'CRITICAL' | 'HIGH' | 'MODERATE' | 'LOW';
+  applies_to: string;
+  current_exposure_ug_h_m3: number | null;
+  recommended_exposure_ug_h_m3: number | null;
+  exposure_formula: string;
+  evidence_record: EvidenceRecord;
+}
+
+export interface ImpactComparisonActivity {
+  slot_id: string;
+  label: string;
+  current_exposure: number;
+  recommended_exposure: number;
+  formula: string;
+  rule_id: string;
+}
+
+export interface BeforeAfterImpactComparison {
+  calculation_status: 'COMPUTED' | 'INSUFFICIENT_DATA';
+  insufficient_data_reason: string | null;
+  data_basis: 'LIVE_HOURLY_FORECAST_PM25' | 'CURRENT_MODELLED_PM25_ONLY' | 'UNAVAILABLE';
+  current_daily_exposure_ug_h_m3: number | null;
+  recommended_daily_exposure_ug_h_m3: number | null;
+  delta_ug_h_m3: number | null;
+  delta_percent: number | null;
+  activities: ImpactComparisonActivity[];
+  formula_used: string;
+  limitations: string;
+}
+
+export interface FamilyTwinResponse {
+  city: string;
+  current_aqi: number | null;
+  category: string;
+  category_hi: string;
+  pm25_ugm3: number | null;
+  data_classification: EvidenceRecord['data_classification'];
+  data_source: string;
+  observation_timestamp: string | null;
+  evaluated_at: string;
+  generated_at: string;
+  cleanest_window: string;
+  cleanest_window_pm25: number | null;
+  budget_summary: {
+    free_actions_count: number;
+    low_cost_actions_count: number;
+    estimated_one_time_cost_inr: number;
+    budget_tier_selected: string;
+  };
+  household_summary_en: string;
+  household_summary_hi: string;
+  routine_comparison: RoutineComparisonSlot[];
+  impact_comparison: BeforeAfterImpactComparison;
+  medical_disclaimer: string;
 }
 
 export interface FamilyGuardianResponse {
@@ -593,6 +696,9 @@ export interface RoomEvaluationResponse {
   overall_status: ParameterStatus;
   overall_summary_en: string;
   overall_summary_hi: string;
+  input_classification?: 'MEASURED_SENSOR' | 'USER_INPUT' | 'QUALITATIVE_OBSERVATION';
+  input_classification_label?: string;
+  evidence_record?: EvidenceRecord;
   parameters: ParameterEvaluation[];
   what_we_found: string[];
   likely_sources: string[];
@@ -794,5 +900,66 @@ export interface DecisionsResponse {
   provenance: string;
 }
 
+export interface AqiAlertConfig {
+  enabled: boolean;
+  threshold: number;
+  showPushToast: boolean;
+}
 
+// Google Maps Platform Air Quality Map & Personalized User Avatar
+export type AvatarPreference = 'neutral' | 'male' | 'female';
+
+export interface UserSelectedMapLocation {
+  latitude: number;
+  longitude: number;
+  selectedAt: string;
+  label: string;
+  isVerifiedAddress: false;
+}
+
+export interface MapStationRecord {
+  station_id: string;
+  station_name: string;
+  city: string;
+  state: string;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+  aqi: number | null;
+  aqi_category: string;
+  aqi_category_hi?: string;
+  pollutants: Pollutants;
+  source: string;
+  measured_at: string | null;
+  data_classification: 'MEASURED' | 'MODELLED' | 'REFERENCE_REGISTRY' | 'UNAVAILABLE';
+  data_status: 'available' | 'stale' | 'metadata_only' | 'unavailable';
+  is_regional_model?: boolean;
+}
+
+export interface MapStationsResponse {
+  status: 'ok' | 'partial' | 'unavailable' | 'not_found' | 'error';
+  error_detail?: string | null;
+  location: LocationInfo | null;
+  stations: MapStationRecord[];
+  station_counts?: {
+    total: number;
+    measured: number;
+    modelled: number;
+    metadata_only: number;
+    unavailable: number;
+  };
+  rejected_invalid_count?: number;
+  source_summary: string;
+  retrieved_at: string;
+  warnings: string[];
+}
+
+export interface MapsClientConfig {
+  apiKey: string;
+  mapId: string;
+  configured: boolean;
+}
+
+export type MapLayerMode = 'all' | 'aqi' | 'pm25' | 'pm10' | 'coverage';
+export type MapAvailabilityFilter = 'all' | 'with_readings' | 'metadata_only';
 

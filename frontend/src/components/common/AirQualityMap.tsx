@@ -9,6 +9,7 @@ interface AirQualityMapProps {
   aqi: number | null;
   category: string;
   stations: MonitoringStation[];
+  heightClass?: string;
 }
 
 function escapeHtml(value: string | number | null | undefined): string {
@@ -21,6 +22,16 @@ function escapeHtml(value: string | number | null | undefined): string {
     .replace(/'/g, '&#39;');
 }
 
+function getAqiHex(aqi: number | null): string {
+  if (aqi === null) return '#64736F';
+  if (aqi <= 50) return '#16A34A';
+  if (aqi <= 100) return '#84CC16';
+  if (aqi <= 200) return '#EAB308';
+  if (aqi <= 300) return '#F97316';
+  if (aqi <= 400) return '#DC2626';
+  return '#7F1D1D';
+}
+
 export const AirQualityMap: React.FC<AirQualityMapProps> = ({
   latitude,
   longitude,
@@ -28,15 +39,18 @@ export const AirQualityMap: React.FC<AirQualityMapProps> = ({
   aqi,
   category,
   stations,
+  heightClass = 'h-80',
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const verifiedStations = stations.filter(
+    (s) => typeof s.latitude === 'number' && typeof s.longitude === 'number'
+  );
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    // Fix standard Leaflet default marker icon paths
-    delete (L.Icon.Default.prototype as any)._getIconUrl;
+    delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)._getIconUrl;
     L.Icon.Default.mergeOptions({
       iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
       iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
@@ -50,9 +64,14 @@ export const AirQualityMap: React.FC<AirQualityMapProps> = ({
         scrollWheelZoom: false,
       });
 
-      // Dark matter tile layer for sleek modern environmental map
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      const isDark = document.documentElement.classList.contains('dark');
+      const tileUrl = isDark
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+
+      L.tileLayer(tileUrl, {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
         subdomains: 'abcd',
         maxZoom: 19,
       }).addTo(map);
@@ -64,55 +83,58 @@ export const AirQualityMap: React.FC<AirQualityMapProps> = ({
 
     const map = mapInstanceRef.current;
 
-    // Clear previous markers
     map.eachLayer((layer) => {
       if (layer instanceof L.Marker || layer instanceof L.Circle) {
         map.removeLayer(layer);
       }
     });
 
-    // City Center Marker with AQI pulse circle
+    const hex = getAqiHex(aqi);
     const cityCircle = L.circle([latitude, longitude], {
-      color: aqi && aqi > 200 ? '#EF4444' : aqi && aqi > 100 ? '#F59E0B' : '#10B981',
-      fillColor: aqi && aqi > 200 ? '#EF4444' : aqi && aqi > 100 ? '#F59E0B' : '#10B981',
-      fillOpacity: 0.35,
+      color: hex,
+      fillColor: hex,
+      fillOpacity: 0.22,
+      weight: 2,
       radius: 3500,
     }).addTo(map);
 
     cityCircle.bindPopup(`
-      <div style="font-family: sans-serif; color: #0B132B; padding: 4px;">
-        <h4 style="margin: 0; font-weight: bold; font-size: 14px;">${escapeHtml(cityName)} City Center</h4>
-        <p style="margin: 4px 0 0; font-size: 12px;">Current CPCB AQI: <b>${escapeHtml(aqi ?? 'Unavailable')}</b> (${escapeHtml(category)})</p>
+      <div style="font-family: Manrope, sans-serif; color: #172321; padding: 4px;">
+        <h4 style="margin: 0; font-weight: 700; font-size: 13px;">${escapeHtml(cityName)}</h4>
+        <p style="margin: 4px 0 0; font-size: 12px;">CPCB NAQI: <b>${escapeHtml(aqi ?? 'Unavailable')}</b> (${escapeHtml(category)})</p>
       </div>
     `);
 
-    // Plot only stations with verified geographic coordinates
-    stations.forEach((st) => {
-      if (typeof st.latitude !== 'number' || typeof st.longitude !== 'number') {
-        return;
-      }
-      const stMarker = L.marker([st.latitude, st.longitude]).addTo(map);
+    verifiedStations.forEach((st) => {
+      const stMarker = L.marker([st.latitude as number, st.longitude as number]).addTo(map);
       stMarker.bindPopup(`
-        <div style="font-family: sans-serif; color: #0B132B; padding: 4px;">
-          <h4 style="margin: 0; font-weight: bold; font-size: 13px;">${escapeHtml(st.name)}</h4>
-          <p style="margin: 2px 0 0; font-size: 11px; color: #4B5563;">${escapeHtml(st.source)} [${escapeHtml(st.provenance)}]</p>
+        <div style="font-family: Manrope, sans-serif; color: #172321; padding: 4px;">
+          <h4 style="margin: 0; font-weight: 700; font-size: 13px;">${escapeHtml(st.name)}</h4>
+          <p style="margin: 2px 0 0; font-size: 11px; color: #64736F;">${escapeHtml(st.source)} · ${escapeHtml(st.provenance)}</p>
           <p style="margin: 2px 0 0; font-size: 11px;">Distance: <b>${escapeHtml(st.distance_km)} km</b></p>
         </div>
       `);
     });
+  }, [latitude, longitude, cityName, aqi, category, verifiedStations]);
 
+  useEffect(() => {
     return () => {
-      // Clean up on unmount
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
     };
-  }, [latitude, longitude, cityName, aqi, category, stations]);
+  }, []);
 
   return (
-    <div className="relative w-full h-80 rounded-2xl overflow-hidden border border-slate-700/80 shadow-inner z-0">
+    <div
+      className={`relative w-full ${heightClass} rounded-xl overflow-hidden border border-[#E3EAE5] dark:border-[#25403B] z-0`}
+    >
       <div ref={mapContainerRef} className="w-full h-full" />
-      <div className="absolute bottom-2 left-2 z-[400] bg-[#0B132B]/90 border border-slate-700 px-3 py-1.5 rounded-lg text-[10px] text-slate-300 font-mono backdrop-blur-md flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>OpenStreetMap • CAAQMS Network Grid</span>
+      <div className="absolute bottom-2.5 left-2.5 z-[400] bg-white/95 dark:bg-[#132220]/95 border border-[#E3EAE5] dark:border-[#25403B] px-3 py-1.5 rounded-lg text-[11px] text-[#172321] dark:text-[#DCE8E4] shadow-sm font-medium">
+        OpenStreetMap · {verifiedStations.length > 0 ? `${verifiedStations.length} verified station(s)` : 'City coordinate focus (no physical CAAQMS station coordinates returned)'}
       </div>
     </div>
   );
 };
+
