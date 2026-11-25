@@ -1,0 +1,346 @@
+import React, { useState } from 'react';
+import {
+  Bot,
+  Send,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  ShieldAlert,
+  Info,
+  CheckCircle,
+  HelpCircle,
+  RefreshCw,
+  Cpu,
+  Layers,
+  FileText
+} from 'lucide-react';
+import { CopilotChatResponse, FamilyProfile, Language } from '../../types';
+import { consultAICopilot } from '../../services/api';
+import { speechEngine } from '../../services/speech';
+import { translations } from '../../i18n/translations';
+
+interface AICopilotProps {
+  language: Language;
+  currentCity: string;
+  currentAqi: number | null;
+  familyProfile?: FamilyProfile;
+  initialPrompt?: string;
+}
+
+interface ChatMessage {
+  id: string;
+  sender: 'user' | 'assistant';
+  text?: string;
+  response?: CopilotChatResponse;
+  timestamp: string;
+}
+
+export const AICopilot: React.FC<AICopilotProps> = ({
+  language,
+  currentCity,
+  currentAqi,
+  familyProfile,
+  initialPrompt,
+}) => {
+  const t = translations[language];
+  const aqiLabelHi = currentAqi !== null ? String(currentAqi) : 'उपलब्ध नहीं';
+  const aqiLabelEn = currentAqi !== null ? String(currentAqi) : 'currently unavailable';
+
+  const [inputPrompt, setInputPrompt] = useState(initialPrompt || '');
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: 'welcome_msg',
+      sender: 'assistant',
+      text:
+        language === 'hi'
+          ? `नमस्ते! मैं आपका प्राणवीरा स्वच्छ-वायु सहायक हूँ। वर्तमान में ${currentCity} का AQI ${aqiLabelHi} है। आप बच्चों की सुरक्षा, दैनिक दिनचर्या, इनडोर वायु या हरित विकल्पों के बारे में कुछ भी पूछ सकते हैं।`
+          : `Hello! I am your PRANVYRA Clean-Air Copilot. The current AQI in ${currentCity} is ${aqiLabelEn}. Ask me anything about child outdoor safety, daily routines, indoor air upgrades under ₹1,000, or sustainable transit.`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
+  ]);
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [activeSpeechId, setActiveSpeechId] = useState<string | null>(null);
+
+  const quickPrompts = [
+    t.copilot.prompt1,
+    t.copilot.prompt2,
+    t.copilot.prompt3,
+    t.copilot.prompt4,
+    t.copilot.prompt5,
+  ];
+
+  const handleSendPrompt = async (textToSend: string) => {
+    const promptText = textToSend.trim();
+    if (!promptText || isLoading) return;
+
+    const userMsg: ChatMessage = {
+      id: `user_${Date.now()}`,
+      sender: 'user',
+      text: promptText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setInputPrompt('');
+    setIsLoading(true);
+
+    try {
+      const resp = await consultAICopilot(
+        promptText,
+        language,
+        currentCity,
+        currentAqi,
+        familyProfile
+      );
+
+      const botMsg: ChatMessage = {
+        id: `bot_${Date.now()}`,
+        sender: 'assistant',
+        response: resp,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+
+      setMessages((prev) => [...prev, botMsg]);
+    } catch (err: any) {
+      console.error('Copilot error', err);
+      const fallbackMsg: ChatMessage = {
+        id: `bot_err_${Date.now()}`,
+        sender: 'assistant',
+        text: 'Unable to reach Copilot engine. Please check your query or retry.',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      setMessages((prev) => [...prev, fallbackMsg]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVoiceReadout = (msgId: string, textToRead: string) => {
+    if (activeSpeechId === msgId) {
+      speechEngine.stopSpeaking();
+      setActiveSpeechId(null);
+    } else {
+      speechEngine.stopSpeaking();
+      setActiveSpeechId(msgId);
+      speechEngine.speak(
+        textToRead,
+        language,
+        () => setActiveSpeechId(msgId),
+        () => setActiveSpeechId(null)
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      {/* Title Header */}
+      <div className="bg-[#0F1E36] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+        <h2 className="text-2xl font-black text-white flex items-center gap-2.5">
+          <Bot className="w-6 h-6 text-emerald-400" />
+          {t.copilot.title}
+        </h2>
+        <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+          {t.copilot.subtitle}
+        </p>
+
+        {/* Quick prompt pills */}
+        <div className="pt-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+            {t.copilot.quickPromptsTitle}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {quickPrompts.map((p, idx) => (
+              <button
+                key={idx}
+                onClick={() => handleSendPrompt(p)}
+                disabled={isLoading}
+                className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-500/60 text-xs text-slate-200 hover:text-white transition text-left"
+              >
+                💡 {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Chat Messages Feed */}
+      <div className="space-y-4 max-h-[600px] overflow-y-auto pr-1">
+        {messages.map((msg) => {
+          const isUser = msg.sender === 'user';
+
+          return (
+            <div
+              key={msg.id}
+              className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+            >
+              {!isUser && (
+                <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0 mt-1">
+                  <Bot className="w-4 h-4" />
+                </div>
+              )}
+
+              <div
+                className={`max-w-2xl rounded-2xl p-4 sm:p-5 space-y-3 ${
+                  isUser
+                    ? 'bg-emerald-600 text-white shadow-lg'
+                    : 'bg-[#0F1E36] border border-slate-800 text-slate-200 shadow-md'
+                }`}
+              >
+                {/* Standard Text message (or welcome) */}
+                {msg.text && (
+                  <p className="text-sm leading-relaxed">{msg.text}</p>
+                )}
+
+                {/* Structured Copilot Response */}
+                {msg.response && (
+                  <div className="space-y-4">
+                    {/* Tool Calls Execution Tag */}
+                    {msg.response.tool_calls_executed && msg.response.tool_calls_executed.length > 0 && (
+                      <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400 bg-slate-900/90 py-1 px-2.5 rounded-lg border border-slate-800">
+                        <Cpu className="w-3 h-3 text-cyan-400" />
+                        <span>Tools Invoked:</span>
+                        <span className="text-slate-300">
+                          {msg.response.tool_calls_executed.join(', ')}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Summary */}
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                        {t.copilot.summaryTitle}
+                      </h4>
+                      <p className="text-sm font-semibold text-white leading-relaxed">
+                        {msg.response.summary}
+                      </p>
+                    </div>
+
+                    {/* Evidence Box */}
+                    {msg.response.current_evidence && (
+                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                        <span className="font-bold text-slate-300 block">
+                          {t.copilot.evidenceTitle}
+                        </span>
+                        <div className="grid grid-cols-2 gap-2 text-slate-400">
+                          <p>
+                            Location: <strong className="text-white">{msg.response.current_evidence.location}</strong>
+                          </p>
+                          <p>
+                            AQI:{' '}
+                            <strong className="text-emerald-400">
+                              {msg.response.current_evidence.aqi} ({msg.response.current_evidence.category})
+                            </strong>
+                          </p>
+                          <p>
+                            Dominant: <strong className="text-amber-400">{msg.response.current_evidence.dominant_pollutant}</strong>
+                          </p>
+                          <p className="truncate">
+                            Provenance: <span className="text-[10px]">{msg.response.current_evidence.provenance}</span>
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Actionable Recommendations */}
+                    {msg.response.recommendations && msg.response.recommendations.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                          {t.copilot.recommendationsTitle}
+                        </h4>
+                        <ul className="space-y-1.5 text-xs text-slate-200">
+                          {msg.response.recommendations.map((rec, rIdx) => (
+                            <li key={rIdx} className="flex items-start gap-2">
+                              <span className="text-emerald-400 mt-0.5">•</span>
+                              <span>{rec}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Explanation */}
+                    {msg.response.explanation && (
+                      <div className="p-3 bg-slate-900/80 rounded-xl border border-slate-800 text-xs text-slate-300 leading-relaxed">
+                        <strong className="text-slate-200 block mb-0.5">{t.copilot.explanationTitle}:</strong>
+                        <span>{msg.response.explanation}</span>
+                      </div>
+                    )}
+
+                    {/* Confidence & Sources Footer */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[10px] text-slate-400">
+                      <span className="italic">{msg.response.confidence_and_limitations}</span>
+
+                      {/* Read Aloud Button */}
+                      <button
+                        onClick={() =>
+                          handleVoiceReadout(
+                            msg.id,
+                            `${msg.response?.summary}. ${msg.response?.recommendations.join('. ')}`
+                          )
+                        }
+                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-white transition flex items-center gap-1 font-semibold shrink-0"
+                      >
+                        {activeSpeechId === msg.id ? (
+                          <>
+                            <VolumeX className="w-3 h-3 text-rose-400" />
+                            <span>{t.copilot.stopAudio}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="w-3 h-3" />
+                            <span>{t.copilot.readAloud}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end">
+                  <span className="text-[10px] opacity-60">{msg.timestamp}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Loading Indicator */}
+        {isLoading && (
+          <div className="flex items-center gap-3 p-4 bg-[#0F1E36] border border-slate-800 rounded-2xl w-fit">
+            <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
+            <span className="text-xs text-slate-300 font-medium animate-pulse">
+              {t.copilot.processing}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Query Input Box */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSendPrompt(inputPrompt);
+        }}
+        className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-2.5 flex items-center gap-2 shadow-lg"
+      >
+        <input
+          type="text"
+          value={inputPrompt}
+          onChange={(e) => setInputPrompt(e.target.value)}
+          placeholder={t.copilot.askPlaceholder}
+          disabled={isLoading}
+          className="flex-1 bg-transparent px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!inputPrompt.trim() || isLoading}
+          className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-800 text-white font-bold text-xs tracking-wider transition flex items-center gap-2"
+        >
+          <Send className="w-3.5 h-3.5" />
+          <span>{t.copilot.sendBtn}</span>
+        </button>
+      </form>
+    </div>
+  );
+};

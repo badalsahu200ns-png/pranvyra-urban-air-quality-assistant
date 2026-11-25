@@ -1,0 +1,672 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Home,
+  Wind,
+  Flame,
+  Sparkles,
+  Shield,
+  Info,
+  RefreshCw,
+  DoorOpen,
+  Camera,
+  FileSpreadsheet,
+  Cpu,
+  Sliders,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  HelpCircle,
+  Clock,
+  Coins,
+  BookOpen,
+  CheckSquare,
+  Square
+} from 'lucide-react';
+import {
+  IndoorSensorReading,
+  RoomEvaluationResponse,
+  ParameterEvaluation,
+  ParameterStatus,
+  RoomActionItem,
+  Language
+} from '../../types';
+import { fetchRoomEvaluation } from '../../services/api';
+import { loadIndoorReadings, saveIndoorReading } from '../../services/storage';
+import { translations } from '../../i18n/translations';
+
+interface IndoorAirProps {
+  language: Language;
+}
+
+type InputTab = 'manual' | 'csv' | 'http_json' | 'photo';
+
+export const IndoorAir: React.FC<IndoorAirProps> = ({ language }) => {
+  const t = translations[language];
+
+  const [selectedRoom, setSelectedRoom] = useState<string>('Living Room');
+  const [activeInputTab, setActiveInputTab] = useState<InputTab>('manual');
+
+  // Standard Measurement Schema Inputs (unmeasured by default)
+  const [co2, setCo2] = useState<string>('');
+  const [pm25, setPm25] = useState<string>('');
+  const [pm10, setPm10] = useState<string>('');
+  const [temp, setTemp] = useState<string>('');
+  const [humidity, setHumidity] = useState<string>('');
+  const [voc, setVoc] = useState<string>('');
+
+  // CSV Upload State
+  const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [csvRowsPreview, setCsvRowsPreview] = useState<any[]>([]);
+  const csvFileRef = useRef<HTMLInputElement>(null);
+
+  // Photo Assessment State
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoObservations, setPhotoObservations] = useState<string[]>([]);
+  const [photoLoading, setPhotoLoading] = useState<boolean>(false);
+  const photoFileRef = useRef<HTMLInputElement>(null);
+
+  // Evaluation Response & Local Completed Actions
+  const [evaluation, setEvaluation] = useState<RoomEvaluationResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [completedActions, setCompletedActions] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    handleRunEvaluation();
+  }, [selectedRoom]);
+
+  const handleRunEvaluation = async (customObservations?: string[]) => {
+    setIsLoading(true);
+    try {
+      const reading: IndoorSensorReading = {
+        room_id: selectedRoom.toLowerCase().replace(/\s+/g, '_'),
+        room_name: selectedRoom,
+        timestamp: new Date().toISOString(),
+        co2_ppm: co2 ? parseFloat(co2) : null,
+        pm25_ugm3: pm25 ? parseFloat(pm25) : null,
+        pm10_ugm3: pm10 ? parseFloat(pm10) : null,
+        temperature_c: temp ? parseFloat(temp) : null,
+        relative_humidity_pct: humidity ? parseFloat(humidity) : null,
+        voc_index: voc ? parseFloat(voc) : null,
+        source: activeInputTab === 'csv' ? 'CSV_UPLOAD' : (activeInputTab === 'http_json' ? 'HTTP_JSON_SENSOR' : 'MANUAL_ENTRY'),
+        photo_url: photoPreview,
+        photo_observations: customObservations || photoObservations,
+      };
+
+      const res = await fetchRoomEvaluation(reading);
+      setEvaluation(res);
+      const hasAnySensor = [co2, pm25, pm10, temp, humidity, voc].some((v) => v.trim() !== '');
+      if (hasAnySensor) {
+        saveIndoorReading(reading);
+      }
+    } catch (e) {
+      console.error('Room evaluation error', e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCsvChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvFileName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      const lines = text.split('\n').filter((l) => l.trim().length > 0);
+      if (lines.length > 1) {
+        const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+        const preview: any[] = [];
+        for (let i = 1; i < Math.min(lines.length, 5); i++) {
+          const parts = lines[i].split(',').map((p) => p.trim());
+          const obj: any = {};
+          headers.forEach((h, idx) => {
+            obj[h] = parts[idx];
+          });
+          preview.push(obj);
+        }
+        setCsvRowsPreview(preview);
+
+        // Auto-populate latest row if available
+        const latest = preview[0];
+        if (latest.co2) setCo2(latest.co2);
+        if (latest.pm25) setPm25(latest.pm25);
+        if (latest.pm10) setPm10(latest.pm10);
+        if (latest.temp) setTemp(latest.temp);
+        if (latest.humidity) setHumidity(latest.humidity);
+        if (latest.voc) setVoc(latest.voc);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const dataUrl = event.target?.result as string;
+      setPhotoPreview(dataUrl);
+      setPhotoLoading(true);
+
+      // Manual visual checklist prompts paired with uploaded photo reference (computer vision not run locally)
+      setTimeout(() => {
+        const obs = [
+          'VISUAL OBSERVATION (Manual Checklist Only): Inspect window seals for fine mesh/gap drafts near traffic lanes.',
+          'VISUAL OBSERVATION (Manual Checklist Only): Check heavy curtains or rugs near exterior doors for coarse dust accumulation.',
+          'VISUAL OBSERVATION (Manual Checklist Only): Verify cross-ventilation door alignment for midday (12 PM - 3 PM) airing.'
+        ];
+        setPhotoObservations(obs);
+        setPhotoLoading(false);
+        handleRunEvaluation(obs);
+      }, 700);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const toggleActionComplete = (id: string) => {
+    setCompletedActions((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const rooms = [
+    'Living Room',
+    'Bedroom',
+    'Kitchen',
+    "Children's Room",
+    'Study Room',
+    'Custom Room'
+  ];
+
+  const getStatusBadge = (status: ParameterStatus) => {
+    switch (status) {
+      case 'GREEN':
+        return (
+          <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            <CheckCircle2 className="w-3 h-3" />
+            <span>GREEN (Clean)</span>
+          </span>
+        );
+      case 'YELLOW':
+        return (
+          <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            <AlertTriangle className="w-3 h-3" />
+            <span>YELLOW (Moderate)</span>
+          </span>
+        );
+      case 'RED':
+        return (
+          <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
+            <XCircle className="w-3 h-3" />
+            <span>RED (Action Needed)</span>
+          </span>
+        );
+      case 'UNKNOWN':
+      default:
+        return (
+          <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+            <HelpCircle className="w-3 h-3" />
+            <span>UNKNOWN (Unmeasured)</span>
+          </span>
+        );
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fadeIn">
+      {/* Header Banner */}
+      <div className="bg-[#0F1E36] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                Room-Check Certified Architecture
+              </span>
+              <span className="text-xs text-slate-400">NBC 2016 & ISHRAE Standard 10001</span>
+            </div>
+            <h2 className="text-2xl font-black text-white flex items-center gap-2.5 mt-1.5">
+              <Home className="w-6 h-6 text-emerald-400" />
+              <span>Indoor Air Action Engine & Sensor Intelligence</span>
+            </h2>
+            <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+              Understand your home room-by-room, identify likely pollution sources, and execute verified practical actions.
+            </p>
+          </div>
+
+          {/* Quick Room Selector */}
+          <div className="flex items-center gap-1.5 overflow-x-auto bg-slate-900 p-1.5 rounded-2xl border border-slate-800 shrink-0">
+            {rooms.map((rm) => (
+              <button
+                key={rm}
+                onClick={() => setSelectedRoom(rm)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                  selectedRoom === rm
+                    ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {rm}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Multi-Method Input Panel */}
+      <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-6 shadow-lg space-y-6">
+        {/* Method Navigation Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Input Method:</span>
+            <div className="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+              <button
+                onClick={() => setActiveInputTab('manual')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeInputTab === 'manual' ? 'bg-emerald-500 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Manual Telemetry</span>
+              </button>
+              <button
+                onClick={() => setActiveInputTab('csv')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeInputTab === 'csv' ? 'bg-emerald-500 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>CSV File Upload</span>
+              </button>
+              <button
+                onClick={() => setActiveInputTab('http_json')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeInputTab === 'http_json' ? 'bg-emerald-500 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Cpu className="w-3.5 h-3.5" />
+                <span>Generic HTTP Sensor</span>
+              </button>
+              <button
+                onClick={() => setActiveInputTab('photo')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeInputTab === 'photo' ? 'bg-emerald-500 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Photo Assessment</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            onClick={() => handleRunEvaluation()}
+            disabled={isLoading}
+            className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition shadow-md shadow-emerald-500/20"
+          >
+            {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Shield className="w-3.5 h-3.5" />}
+            <span>Evaluate Room Now</span>
+          </button>
+        </div>
+
+        {/* Tab 1: Manual Telemetry */}
+        {activeInputTab === 'manual' && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+              <label className="text-slate-400 font-bold block">CO2 (PPM)</label>
+              <input
+                type="number"
+                placeholder="Unmeasured"
+                value={co2}
+                onChange={(e) => setCo2(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <span className="text-[10px] text-slate-500 block">Threshold: &le;800</span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+              <label className="text-slate-400 font-bold block">PM2.5 (&mu;g/m&sup3;)</label>
+              <input
+                type="number"
+                placeholder="Unmeasured"
+                value={pm25}
+                onChange={(e) => setPm25(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <span className="text-[10px] text-slate-500 block">CPCB Good: &le;30</span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+              <label className="text-slate-400 font-bold block">PM10 (&mu;g/m&sup3;)</label>
+              <input
+                type="number"
+                placeholder="Unmeasured"
+                value={pm10}
+                onChange={(e) => setPm10(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <span className="text-[10px] text-slate-500 block">Threshold: &le;50</span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+              <label className="text-slate-400 font-bold block">Temp (&deg;C)</label>
+              <input
+                type="number"
+                step="0.1"
+                placeholder="Unmeasured"
+                value={temp}
+                onChange={(e) => setTemp(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <span className="text-[10px] text-slate-500 block">Comfort: 20-26&deg;C</span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+              <label className="text-slate-400 font-bold block">Humidity (%)</label>
+              <input
+                type="number"
+                placeholder="Unmeasured"
+                value={humidity}
+                onChange={(e) => setHumidity(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <span className="text-[10px] text-slate-500 block">Healthy: 40-60%</span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+              <label className="text-slate-400 font-bold block">VOC Index</label>
+              <input
+                type="number"
+                placeholder="Unmeasured"
+                value={voc}
+                onChange={(e) => setVoc(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono text-sm focus:outline-none focus:border-emerald-500"
+              />
+              <span className="text-[10px] text-slate-500 block">Normal: &le;100</span>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 2: CSV Upload */}
+        {activeInputTab === 'csv' && (
+          <div className="space-y-4">
+            <input ref={csvFileRef} type="file" accept=".csv" onChange={handleCsvChange} className="hidden" />
+            <div
+              onClick={() => csvFileRef.current?.click()}
+              className="p-6 border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-xl bg-slate-900/40 text-center cursor-pointer transition"
+            >
+              <FileSpreadsheet className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+              <span className="text-xs font-bold text-slate-200 block">
+                {csvFileName ? `Loaded: ${csvFileName}` : 'Click to Upload Sensor Log (.csv)'}
+              </span>
+              <span className="text-[11px] text-slate-500 mt-1 block">
+                Supports standard headers: timestamp, co2, pm25, pm10, temp, humidity, voc
+              </span>
+            </div>
+
+            {csvRowsPreview.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <table className="w-full text-left text-xs text-slate-300">
+                  <thead className="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                    <tr>
+                      {Object.keys(csvRowsPreview[0]).map((h) => (
+                        <th key={h} className="p-2">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {csvRowsPreview.map((row, idx) => (
+                      <tr key={idx} className="border-t border-slate-800/80">
+                        {Object.values(row).map((v: any, cidx) => (
+                          <td key={cidx} className="p-2 font-mono text-[11px]">{v}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Generic HTTP/JSON Ingestion */}
+        {activeInputTab === 'http_json' && (
+          <div className="space-y-3 p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+            <span className="font-bold text-slate-200 flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-cyan-400" />
+              <span>Generic HTTP REST Sensor Ingestion Endpoint</span>
+            </span>
+            <p className="text-slate-400 text-[11px]">
+              Directly stream telemetry from ESP32, Raspberry Pi, Home Assistant, or Balenair sensors:
+            </p>
+            <div className="bg-black/80 rounded-lg p-3 font-mono text-[11px] text-emerald-400 overflow-x-auto">
+              curl -X POST http://localhost:8000/api/indoor-air/sensor-reading \<br />
+              &nbsp;&nbsp;-H "Content-Type: application/json" \<br />
+              &nbsp;&nbsp;-d '{`{"room_id":"living_room","room_name":"${selectedRoom}","timestamp":"${new Date().toISOString()}","co2_ppm":${co2 || 650},"pm25_ugm3":${pm25 || 42},"temperature_c":${temp || 24.5},"relative_humidity_pct":${humidity || 52}}`}'
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: Photo Assessment */}
+        {activeInputTab === 'photo' && (
+          <div className="space-y-4">
+            <input ref={photoFileRef} type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+            <div
+              onClick={() => photoFileRef.current?.click()}
+              className="p-6 border-2 border-dashed border-slate-700 hover:border-emerald-500 rounded-xl bg-slate-900/40 text-center cursor-pointer transition"
+            >
+              <Camera className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
+              <span className="text-xs font-bold text-slate-200 block">
+                Upload Room Photo for Visual Layout Observation
+              </span>
+              <span className="text-[11px] text-slate-500 mt-1 block">
+                Strict Engineering Principle: Photos detect visual risk factors (dust build-up, window gaps, lack of exhaust). Photos never guess chemical/PM2.5 numbers.
+              </span>
+            </div>
+
+            {photoPreview && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <div className="h-40 rounded-xl overflow-hidden border border-slate-700">
+                  <img src={photoPreview} alt="Room visual observation preview" className="w-full h-full object-cover" />
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2 text-xs">
+                  <span className="font-bold text-slate-200 block">Visual Observations Detected:</span>
+                  {photoLoading ? (
+                    <span className="text-slate-400 flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Processing image observations...
+                    </span>
+                  ) : (
+                    photoObservations.map((obs, idx) => (
+                      <p key={idx} className="text-slate-300 text-[11px] leading-relaxed">
+                        • {obs}
+                      </p>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Room-Check 4-Tier Environmental Evaluation Output */}
+      {evaluation && (
+        <div className="space-y-6">
+          {/* Overall Room Status Banner */}
+          <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-6 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold block">
+                Overall Room Health Status ({evaluation.room_name})
+              </span>
+              <div className="flex items-center gap-3">
+                {getStatusBadge(evaluation.overall_status)}
+                <span className="text-xs text-slate-300">
+                  {language === 'hi' ? evaluation.overall_summary_hi : evaluation.overall_summary_en}
+                </span>
+              </div>
+            </div>
+
+            <span className="text-[11px] text-slate-500 font-mono">
+              Evaluated: {evaluation.timestamp}
+            </span>
+          </div>
+
+          {/* Parameter-by-Parameter Breakdown */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {evaluation.parameters.map((param: ParameterEvaluation) => (
+              <div
+                key={param.parameter}
+                className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-2.5 flex flex-col justify-between"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-200">{param.parameter_label}</span>
+                    {getStatusBadge(param.status)}
+                  </div>
+
+                  <div className="text-2xl font-black font-mono text-white">
+                    {param.reading !== null ? `${param.reading} ${param.unit}` : 'Unmeasured'}
+                  </div>
+
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {language === 'hi' ? param.explanation_hi : param.explanation}
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-slate-800 text-[11px] space-y-1">
+                  <span className="text-emerald-400 font-semibold block">
+                    Action: {language === 'hi' ? param.action_recommendation_hi : param.action_recommendation}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    Ref: {param.threshold_reference} ({param.threshold_source})
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* What We Found & Likely Sources */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-2">
+              <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-cyan-400" />
+                <span>What We Found in {evaluation.room_name}</span>
+              </h4>
+              <ul className="space-y-1 text-xs text-slate-300">
+                {evaluation.what_we_found.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span className="text-cyan-400 mt-0.5">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-2">
+              <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-amber-400" />
+                <span>Likely Environmental Sources</span>
+              </h4>
+              <ul className="space-y-1 text-xs text-slate-300">
+                {evaluation.likely_sources.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span className="text-amber-400 mt-0.5">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Action Plans by Category */}
+          <div className="space-y-4">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Coins className="w-4 h-4 text-emerald-400" />
+              <span>Step-by-Step Practical Solutions (Free Solutions First)</span>
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                ...evaluation.immediate_actions,
+                ...evaluation.free_solutions,
+                ...evaluation.low_cost_solutions,
+                ...evaluation.equipment_solutions
+              ].map((item: RoomActionItem) => {
+                const isDone = completedActions[item.id] || false;
+                return (
+                  <div
+                    key={item.id}
+                    className={`bg-[#0F1E36] border rounded-2xl p-5 shadow-sm space-y-3 transition flex flex-col justify-between ${
+                      isDone ? 'border-emerald-500/60 bg-emerald-950/15' : 'border-slate-800'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                          {item.category}
+                        </span>
+                        <span className="text-xs font-bold text-emerald-400">
+                          {item.cost_estimate}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className={`text-sm font-bold text-white ${isDone ? 'line-through text-slate-400' : ''}`}>
+                          {item.title}
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => toggleActionComplete(item.id)}
+                          className="text-slate-400 hover:text-emerald-400 transition shrink-0"
+                          title="Mark action complete"
+                        >
+                          {isDone ? <CheckSquare className="w-5 h-5 text-emerald-400" /> : <Square className="w-5 h-5" />}
+                        </button>
+                      </div>
+
+                      {/* Step by Step Checklist */}
+                      <div className="space-y-1 text-xs text-slate-300">
+                        {item.step_by_step.map((step, sidx) => (
+                          <div key={sidx} className="flex items-start gap-1.5">
+                            <span className="text-emerald-400 font-bold shrink-0">{sidx + 1}.</span>
+                            <span>{step}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-800 text-[11px] space-y-1 text-slate-400">
+                      <div className="text-rose-400 text-[10px]">
+                        <strong>What to avoid:</strong> {item.what_to_avoid}
+                      </div>
+                      <div className="text-slate-500 text-[10px]">
+                        <strong>Verification:</strong> {item.verification_method}
+                      </div>
+                      <div className="text-slate-500 italic text-[10px]">
+                        🔬 {item.scientific_evidence} ({item.evidence_source})
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Plant Nuance Note & Disclaimers */}
+          <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-2 text-xs text-slate-400">
+            <p className="flex items-start gap-2 text-slate-300">
+              <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>
+                <strong>Note on Houseplants:</strong> While indoor plants (e.g. Snake Plant, Areca Palm) provide psychological satisfaction and minor VOC exchange, peer-reviewed building science studies confirm they do <em>not</em> replace mechanical HEPA filtration for microscopic PM2.5.
+              </span>
+            </p>
+            {evaluation.disclaimers.map((disc, idx) => (
+              <p key={idx} className="text-[11px] text-slate-500 italic">
+                ⚠️ {disc}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

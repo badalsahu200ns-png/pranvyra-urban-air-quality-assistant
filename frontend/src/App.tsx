@@ -1,0 +1,245 @@
+import React, { useState, useEffect } from 'react';
+import { Header } from './components/common/Header';
+import { Footer } from './components/common/Footer';
+import { ContactFeedbackModal } from './components/common/ContactFeedbackModal';
+import { GreetingSettingsModal } from './components/common/GreetingSettingsModal';
+import { ThemeAppearanceModal } from './components/common/ThemeAppearanceModal';
+import { TalkToPranvyraButton } from './components/voice/TalkToPranvyraButton';
+import { VoiceModal } from './components/voice/VoiceModal';
+import { OverviewDashboard } from './components/modules/OverviewDashboard';
+import { AirIntelligence } from './components/modules/AirIntelligence';
+import { FamilyPlanner } from './components/modules/FamilyPlanner';
+import { IndoorAir } from './components/modules/IndoorAir';
+import { DailyRoutine } from './components/modules/DailyRoutine';
+import { GreenImpact } from './components/modules/GreenImpact';
+import { AICopilot } from './components/modules/AICopilot';
+import { CommunityAction } from './components/modules/CommunityAction';
+import {
+  AirQualityCurrentResponse,
+  Language,
+  NavTab,
+  ThemeConfig
+} from './types';
+import { fetchCurrentAirQuality } from './services/api';
+import {
+  loadStoredCity,
+  saveStoredCity,
+  loadStoredLanguage,
+  saveStoredLanguage,
+  clearAllLocalData,
+  loadThemeConfig
+} from './services/storage';
+
+export const App: React.FC = () => {
+  const [language, setLanguage] = useState<Language>(loadStoredLanguage);
+  const [currentCity, setCurrentCity] = useState<string>(loadStoredCity);
+  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+
+  const [currentData, setCurrentData] = useState<AirQualityCurrentResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  // Modals & Panels
+  const [isContactModalOpen, setIsContactModalOpen] = useState<boolean>(false);
+  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false);
+  const [isGreetingSettingsOpen, setIsGreetingSettingsOpen] = useState<boolean>(false);
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState<boolean>(false);
+  const [themeConfig, setThemeConfig] = useState<ThemeConfig>(loadThemeConfig);
+  const [voiceQuery, setVoiceQuery] = useState<string | undefined>(undefined);
+
+  // Load air quality on mount and when city changes
+  useEffect(() => {
+    loadCityAirQuality(currentCity);
+  }, [currentCity]);
+
+  const loadCityAirQuality = async (city: string) => {
+    setIsLoading(true);
+    try {
+      const data = await fetchCurrentAirQuality(city);
+      setCurrentData(data);
+    } catch (err) {
+      console.warn('Failed to load air quality', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCityChange = (city: string) => {
+    setCurrentCity(city);
+    saveStoredCity(city);
+  };
+
+  const handleLanguageChange = (lang: Language) => {
+    setLanguage(lang);
+    saveStoredLanguage(lang);
+  };
+
+  const handleClearProfile = () => {
+    if (window.confirm(language === 'hi' ? 'क्या आप अपनी सहेजी गई स्थानीय प्रोफ़ाइल हटाना चाहते हैं?' : 'Clear all local data and reset preferences?')) {
+      clearAllLocalData();
+      window.location.reload();
+    }
+  };
+
+  const handleVoicePromptSubmit = (prompt: string) => {
+    setVoiceQuery(prompt);
+  };
+
+  const getThemeBaseClasses = (): string => {
+    switch (themeConfig.mode) {
+      case 'nature':
+        return 'bg-[#062017] text-emerald-50';
+      case 'light':
+        return 'bg-slate-900 text-slate-100'; // Keep dark base layout with crisp light contrast for readability
+      case 'system':
+      case 'dark':
+      default:
+        return 'bg-[#0B132B] text-slate-100';
+    }
+  };
+
+  return (
+    <div className={`min-h-screen relative flex flex-col ${getThemeBaseClasses()} ${themeConfig.highContrast ? 'contrast-125' : ''} selection:bg-emerald-500 selection:text-white transition-colors duration-300`}>
+      {/* User Custom Wallpaper Overlay */}
+      {themeConfig.customBgDataUrl && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center transition-all duration-300"
+          style={{
+            backgroundImage: `url(${themeConfig.customBgDataUrl})`,
+            opacity: themeConfig.bgOpacity,
+            filter: `blur(${themeConfig.bgBlur}px)`,
+          }}
+        />
+      )}
+
+      {/* Navigation Header */}
+      <Header
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        currentCity={currentCity}
+        onCityChange={handleCityChange}
+        aqi={currentData?.aqi ?? null}
+        category={currentData?.category || 'Unavailable'}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onOpenContact={() => setIsContactModalOpen(true)}
+        onClearProfile={handleClearProfile}
+        onOpenVoice={() => setIsVoiceModalOpen(true)}
+        onOpenSettings={() => setIsGreetingSettingsOpen(true)}
+        onOpenTheme={() => setIsThemeModalOpen(true)}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Active Module View */}
+        {activeTab === 'overview' && (
+          <OverviewDashboard
+            currentData={currentData}
+            language={language}
+            onNavigateTab={setActiveTab}
+            onOpenVoice={() => setIsVoiceModalOpen(true)}
+          />
+        )}
+
+        {activeTab === 'air-intelligence' && (
+          <AirIntelligence
+            currentData={currentData}
+            language={language}
+            onCitySearch={handleCityChange}
+            isLoading={isLoading}
+          />
+        )}
+
+        {activeTab === 'family-planner' && (
+          <FamilyPlanner
+            language={language}
+            currentAqi={currentData?.aqi ?? null}
+            currentCity={currentCity}
+          />
+        )}
+
+        {activeTab === 'indoor-air' && (
+          <IndoorAir language={language} />
+        )}
+
+        {activeTab === 'daily-routine' && (
+          <DailyRoutine
+            city={currentCity}
+            aqi={currentData?.aqi ?? null}
+            pm25={currentData?.pollutants?.pm25 ?? null}
+            language={language}
+          />
+        )}
+
+        {activeTab === 'green-impact' && (
+          <GreenImpact language={language} />
+        )}
+
+        {activeTab === 'ai-copilot' && (
+          <AICopilot
+            language={language}
+            currentCity={currentCity}
+            currentAqi={currentData?.aqi ?? null}
+            initialPrompt={voiceQuery}
+          />
+        )}
+
+        {activeTab === 'community' && (
+          <CommunityAction
+            language={language}
+            currentCity={currentCity}
+            currentAqi={currentData?.aqi ?? null}
+          />
+        )}
+      </main>
+
+      {/* Persistent Floating "Talk to PRANVYRA" Voice Assistant Button */}
+      <TalkToPranvyraButton
+        language={language}
+        onClick={() => setIsVoiceModalOpen(true)}
+      />
+
+      {/* PRANVYRA VOICE Modal (Holographic AI Intelligence Core, Waveform, 4-Tier Fallback) */}
+      <VoiceModal
+        isOpen={isVoiceModalOpen}
+        onClose={() => setIsVoiceModalOpen(false)}
+        language={language}
+        currentCity={currentCity}
+        currentAqi={currentData?.aqi ?? null}
+        currentCategory={currentData?.category || 'Unavailable'}
+        currentDominantPollutant={currentData?.dominant_pollutant || '--'}
+        onPromptSubmit={handleVoicePromptSubmit}
+      />
+
+      {/* Footer */}
+      <Footer
+        language={language}
+        onOpenContact={() => setIsContactModalOpen(true)}
+      />
+
+      {/* Contact & Feedback Modal (Accessible Dialog, PART 4 Requirements) */}
+      <ContactFeedbackModal
+        isOpen={isContactModalOpen}
+        onClose={() => setIsContactModalOpen(false)}
+        language={language}
+      />
+
+      {/* Greeting & Personalization Settings Modal */}
+      <GreetingSettingsModal
+        isOpen={isGreetingSettingsOpen}
+        onClose={() => setIsGreetingSettingsOpen(false)}
+        language={language}
+      />
+
+      {/* Theme & Appearance Customisation Modal */}
+      <ThemeAppearanceModal
+        isOpen={isThemeModalOpen}
+        onClose={() => setIsThemeModalOpen(false)}
+        language={language}
+        onThemeUpdated={setThemeConfig}
+      />
+    </div>
+  );
+};
+
+export default App;
