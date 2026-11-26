@@ -1,18 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Navigation,
   Footprints,
   Bike,
   Car,
-  Shield,
   Clock,
   MapPin,
-  TrendingDown,
   AlertTriangle,
   RefreshCw,
   Info,
   CheckCircle2,
-  Radio
+  Radio,
 } from 'lucide-react';
 import { RouteComparisonResponse, RouteOption, Language } from '../../types';
 import { compareRoutes } from '../../services/api';
@@ -22,43 +20,88 @@ interface RoutePlannerCardProps {
   language: Language;
 }
 
+function getDefaultEndpoints(city: string): { origin: string; destination: string } {
+  const normalized = (city || 'Bhubaneswar').trim();
+  if (normalized.toLowerCase() === 'delhi') {
+    return { origin: 'Connaught Place, Delhi', destination: 'Noida Sector 62' };
+  }
+  return { origin: `Central Area, ${normalized}`, destination: `Transit Hub, ${normalized}` };
+}
+
 export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity, language }) => {
-  const [origin, setOrigin] = useState<string>(
-    currentCity.toLowerCase() === 'delhi' ? 'Connaught Place, Delhi' : `Patia, ${currentCity}`
-  );
-  const [destination, setDestination] = useState<string>(
-    currentCity.toLowerCase() === 'delhi' ? 'Noida Sector 62' : `Master Canteen, ${currentCity}`
-  );
+  const isHi = language === 'hi';
+  const initial = getDefaultEndpoints(currentCity);
+  const [origin, setOrigin] = useState<string>(initial.origin);
+  const [destination, setDestination] = useState<string>(initial.destination);
   const [travelMode, setTravelMode] = useState<'WALKING' | 'CYCLING' | 'DRIVING'>('WALKING');
   const [departureTime, setDepartureTime] = useState<string>('08:30 AM');
   const [routeResult, setRouteResult] = useState<RouteComparisonResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const runComparison = useCallback(
+    async (
+      nextOrigin: string,
+      nextDestination: string,
+      nextMode: 'WALKING' | 'CYCLING' | 'DRIVING',
+      nextTime: string
+    ) => {
+      if (!nextOrigin.trim() || !nextDestination.trim()) {
+        setErrorMessage(
+          isHi
+            ? 'कृपया प्रस्थान और गंतव्य दोनों स्थान दर्ज करें।'
+            : 'Please provide both origin and destination locations.'
+        );
+        return;
+      }
+
+      setIsLoading(true);
+      setErrorMessage(null);
+      try {
+        const res = await compareRoutes({
+          origin: nextOrigin.trim(),
+          destination: nextDestination.trim(),
+          travel_mode: nextMode,
+          departure_time: nextTime.trim() || '08:30 AM',
+        });
+        setRouteResult(res);
+      } catch (e: any) {
+        setErrorMessage(
+          e?.message ||
+            (isHi
+              ? 'रूट तुलना सेवा अभी उपलब्ध नहीं है।'
+              : 'Route comparison service is currently unreachable.')
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [isHi]
+  );
+
+  // Sync default corridor endpoints whenever active city changes
   useEffect(() => {
-    handleCompare();
+    const next = getDefaultEndpoints(currentCity);
+    setOrigin(next.origin);
+    setDestination(next.destination);
+    runComparison(next.origin, next.destination, travelMode, departureTime);
+    // Intentionally reset corridor endpoints only when currentCity changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentCity]);
 
-  const handleCompare = async () => {
-    setIsLoading(true);
-    try {
-      const res = await compareRoutes({
-        origin,
-        destination,
-        travel_mode: travelMode,
-        departure_time: departureTime,
-      });
-      setRouteResult(res);
-    } catch (e) {
-      console.error('Route comparison error', e);
-    } finally {
-      setIsLoading(false);
-    }
+  const handleModeChange = (nextMode: 'WALKING' | 'CYCLING' | 'DRIVING') => {
+    setTravelMode(nextMode);
+    runComparison(origin, destination, nextMode, departureTime);
+  };
+
+  const handleCompare = () => {
+    runComparison(origin, destination, travelMode, departureTime);
   };
 
   const travelModes: { key: 'WALKING' | 'CYCLING' | 'DRIVING'; label: string; icon: React.ReactNode }[] = [
-    { key: 'WALKING', label: 'Walking', icon: <Footprints className="w-3.5 h-3.5" /> },
-    { key: 'CYCLING', label: 'Bicycle', icon: <Bike className="w-3.5 h-3.5" /> },
-    { key: 'DRIVING', label: 'Driving / Cab', icon: <Car className="w-3.5 h-3.5" /> },
+    { key: 'WALKING', label: isHi ? 'पैदल' : 'Walking', icon: <Footprints className="w-3.5 h-3.5" /> },
+    { key: 'CYCLING', label: isHi ? 'साइकिल' : 'Bicycle', icon: <Bike className="w-3.5 h-3.5" /> },
+    { key: 'DRIVING', label: isHi ? 'ड्राइविंग / कैब' : 'Driving / Cab', icon: <Car className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -68,16 +111,22 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="ui-badge-info px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider">
-              AQI-Navigation & Green Paths
+              {isHi ? 'AQI-नेविगेशन एवं ग्रीन पाथ' : 'AQI-Navigation & Green Paths'}
             </span>
-            <span className="text-xs text-ink-secondary">Spatial Station Buffer Sampling</span>
+            <span className="text-xs text-ink-secondary">
+              {isHi ? 'कोरिडोर स्टेशन कवरेज जांच' : 'Spatial Station Buffer Sampling'}
+            </span>
           </div>
           <h3 className="text-xl font-black text-ink flex items-center gap-2.5 mt-1.5">
             <Navigation className="w-5 h-5 text-brand shrink-0" />
-            <span>Exposure-Aware Clean Route Planner</span>
+            <span>
+              {isHi ? 'स्वच्छ-वायु मार्ग योजनाकार' : 'Exposure-Aware Clean Route Planner'}
+            </span>
           </h3>
           <p className="text-xs text-ink-secondary mt-0.5">
-            Compare direct arterial highways against lower-pollution green bypasses before leaving home.
+            {isHi
+              ? 'निकलने से पहले मुख्य सड़कों और कम-प्रदूषण वाले विकल्पों की तुलना करें (सत्यापित कोरिडोर डेटा उपलब्ध होने पर)।'
+              : 'Compare direct arterial highways against lower-pollution bypasses when verified corridor telemetry is available.'}
           </p>
         </div>
 
@@ -88,10 +137,7 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
               key={m.key}
               type="button"
               aria-pressed={travelMode === m.key}
-              onClick={() => {
-                setTravelMode(m.key);
-                setTimeout(handleCompare, 50);
-              }}
+              onClick={() => handleModeChange(m.key)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 travelMode === m.key
                   ? 'bg-brand text-brand-fg shadow-sm'
@@ -110,7 +156,7 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
         <div>
           <label htmlFor="route-origin" className="text-ink-secondary font-bold block mb-1 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5 text-brand" />
-            <span>Origin Point</span>
+            <span>{isHi ? 'प्रस्थान बिंदु' : 'Origin Point'}</span>
           </label>
           <input
             id="route-origin"
@@ -124,7 +170,7 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
         <div>
           <label htmlFor="route-destination" className="text-ink-secondary font-bold block mb-1 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5 text-[var(--status-danger-fg)]" />
-            <span>Destination Point</span>
+            <span>{isHi ? 'गंतव्य बिंदु' : 'Destination Point'}</span>
           </label>
           <input
             id="route-destination"
@@ -139,7 +185,7 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
           <div className="flex-1 min-w-0">
             <label htmlFor="route-departure" className="text-ink-secondary font-bold block mb-1 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-[var(--status-info-fg)]" />
-              <span>Departure Time</span>
+              <span>{isHi ? 'प्रस्थान समय' : 'Departure Time'}</span>
             </label>
             <input
               id="route-departure"
@@ -156,10 +202,18 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
             className="ui-btn-primary text-xs px-5 h-[42px] shrink-0"
           >
             {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Navigation className="w-3.5 h-3.5" />}
-            <span>Compare</span>
+            <span>{isHi ? 'तुलना करें' : 'Compare'}</span>
           </button>
         </div>
       </div>
+
+      {/* Explicit Error Banner */}
+      {errorMessage && (
+        <div role="alert" className="ui-badge-danger p-3.5 rounded-xl text-xs flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
 
       {/* Comparison Results */}
       {routeResult && (
@@ -167,8 +221,16 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
           {!routeResult.has_sufficient_coverage ? (
             <div role="status" className="ui-badge-warn p-4 rounded-xl text-xs flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                <strong>Coverage Notice:</strong> Insufficient environmental coverage for a reliable pollution comparison. Environmental recommendations are deferred to protect scientific accuracy.
+              <div className="space-y-1">
+                <p>
+                  <strong>{isHi ? 'कवरेज सूचना:' : 'Coverage Notice:'}</strong>{' '}
+                  {isHi
+                    ? 'विश्वसनीय प्रदूषण तुलना के लिए पर्याप्त कोरिडोर सेंसर कवरेज उपलब्ध नहीं है। वैज्ञानिक सटीकता बनाए रखने के लिए मार्ग अनुशंसा स्थगित की गई है।'
+                    : 'Insufficient environmental coverage for a reliable pollution comparison. Environmental recommendations are deferred to protect scientific accuracy.'}
+                </p>
+                <p className="text-[11px] opacity-90">
+                  {routeResult.origin} &rarr; {routeResult.destination} ({routeResult.travel_mode}, {routeResult.departure_time})
+                </p>
               </div>
             </div>
           ) : (
@@ -246,10 +308,10 @@ export const RoutePlannerCard: React.FC<RoutePlannerCardProps> = ({ currentCity,
           <div className="p-3.5 rounded-xl bg-surface-secondary border border-token text-xs text-ink-secondary space-y-1">
             <p className="flex items-start gap-1.5 text-ink">
               <Info className="w-3.5 h-3.5 text-[var(--status-info-fg)] shrink-0 mt-0.5" />
-              <span><strong>Methodology:</strong> {routeResult.comparison_methodology}</span>
+              <span><strong>{isHi ? 'कार्यप्रणाली:' : 'Methodology:'}</strong> {routeResult.comparison_methodology}</span>
             </p>
             <p className="text-ink-secondary italic pl-5">
-              <strong>Scientific Limitation:</strong> {routeResult.limitations_disclosure}
+              <strong>{isHi ? 'वैज्ञानिक सीमा:' : 'Scientific Limitation:'}</strong> {routeResult.limitations_disclosure}
             </p>
           </div>
         </div>

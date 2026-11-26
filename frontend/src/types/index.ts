@@ -12,15 +12,35 @@ export type NavTab =
   | 'ai-copilot'
   | 'community';
 
+export interface LocationCoordinates {
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface ActiveLocationQuery {
+  city?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  label?: string;
+}
+
 export interface LocationInfo {
   name: string;
   state?: string;
   country: string;
-  latitude: floatNumber;
-  longitude: floatNumber;
+  latitude?: floatNumber;
+  longitude?: floatNumber;
 }
 
 export type floatNumber = number;
+
+export interface MapConfigResponse {
+  provider: string;
+  tile_url: string;
+  attribution: string;
+  requires_api_key: boolean;
+  optional_frontend_env: string[];
+}
 
 export interface MonitoringStation {
   id: string;
@@ -33,6 +53,10 @@ export interface MonitoringStation {
   last_updated: string;
   source: string;
   provenance: string;
+  observation_type?: string;
+  aqi?: number | null;
+  pm25?: number | null;
+  pm10?: number | null;
 }
 
 export interface ObservationRecord {
@@ -97,6 +121,7 @@ export interface AirQualityCurrentResponse {
   validation_status?: string;
   observations?: ObservationRecord[];
   timestamp: string;
+  last_updated?: string | null;
   is_scenario: boolean;
   missing_data_warnings: string[];
 }

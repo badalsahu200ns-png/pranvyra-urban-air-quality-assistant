@@ -322,6 +322,16 @@ export const translations = {
       saveChanges: 'Save Theme Settings',
       validationError: 'Invalid image. Please choose an image file under 4MB.',
       applied: 'Theme settings applied successfully!',
+    },
+    map: {
+      providerName: 'OpenStreetMap + Leaflet',
+      coordsUnavailable: 'Coordinates unavailable',
+      legendTitle: 'CPCB NAQI & Marker Legend',
+      layersTitle: 'Map Layers',
+      aqiZoneLayer: 'AQI Zone',
+      stationsLayer: 'Monitoring Stations',
+      heatmapLayer: 'Heatmap Overlay',
+      sparseHeatmapNotice: 'Heatmap requires at least 3 valid spatial monitoring points with real readings.',
     }
   },
 
@@ -646,6 +656,16 @@ export const translations = {
       saveChanges: 'थीम सेटिंग्स सहेजें',
       validationError: 'अमान्य फ़ाइल। कृपया 4MB से छोटा वैध चित्र चुनें।',
       applied: 'थीम सफलतापूर्वक लागू की गई!',
+    },
+    map: {
+      providerName: 'ओपनस्ट्रीटमैप + लीफलेट (OpenStreetMap + Leaflet)',
+      coordsUnavailable: 'निर्देशांक अनुपलब्ध',
+      legendTitle: 'CPCB NAQI एवं मार्कर संकेतक',
+      layersTitle: 'मानचित्र परतें',
+      aqiZoneLayer: 'AQI क्षेत्र',
+      stationsLayer: 'निगरानी स्टेशन',
+      heatmapLayer: 'हीटमैप परत',
+      sparseHeatmapNotice: 'हीटमैप के लिए कम से कम 3 वैध स्थानिक निगरानी बिंदु आवश्यक हैं।',
     }
   }
 };

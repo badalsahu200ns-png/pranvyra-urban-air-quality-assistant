@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query, HTTPException
 from fastapi.params import Param
-from typing import Optional
+from typing import Optional, Tuple
 from app.models.schemas import (
     AirQualityCurrentResponse,
     AirQualityForecastResponse,
@@ -15,15 +15,36 @@ from app.models.schemas import (
 from app.services.open_meteo import (
     LocationResolutionError,
     geocode_indian_city,
+    search_indian_cities,
+    reverse_geocode_coordinates,
     fetch_live_air_quality_data,
     fetch_live_air_quality_forecast,
     INDIAN_CITIES_REGISTRY,
 )
-from app.services.openaq import get_nearby_stations
+from app.services.openaq import find_nearest_station_by_coords, get_nearby_stations
 from app.services.cpcb_aqi import compute_indian_naqi
 from app.services.provenance import validate_coordinates
 
 router = APIRouter(prefix="/api/air-quality", tags=["Air Intelligence"])
+
+
+def _resolve_coordinates_label(lat: float, lon: float, explicit_city: Optional[str]) -> Tuple[str, str, str]:
+    """
+    Resolves display location labels for validated GPS coordinates without
+    ever silently substituting another city like Bhubaneswar.
+    """
+    if explicit_city and explicit_city.strip():
+        return explicit_city.strip(), "India", "India"
+
+    rev = reverse_geocode_coordinates(lat, lon)
+    if rev.get("resolved") and rev.get("name"):
+        return rev["name"], rev.get("state", "India"), rev.get("country", "India")
+
+    nearest = find_nearest_station_by_coords(lat, lon)
+    if nearest and nearest.get("city"):
+        return nearest["city"], nearest.get("state", "India"), "India"
+
+    return f"Coordinates ({lat:.3f}, {lon:.3f})", "India", "India"
 
 
 @router.get("/cities")
@@ -32,18 +53,31 @@ def list_quick_cities():
     return list(INDIAN_CITIES_REGISTRY.values())
 
 
+@router.get("/search")
+def search_air_quality_cities(
+    q: str = Query(..., min_length=1, description="Indian city, district, or locality query"),
+    limit: int = Query(5, ge=1, le=10, description="Maximum number of results"),
+):
+    """Searches Indian cities and localities via registry + Open-Meteo Geocoding API."""
+    q_val = q.default if isinstance(q, Param) else q
+    limit_val = limit.default if isinstance(limit, Param) else limit
+    cleaned = (q_val or "").strip()
+    if not cleaned:
+        raise HTTPException(status_code=422, detail="Search query cannot be empty.")
+    return search_indian_cities(cleaned, count=limit_val)
+
+
 @router.get("/map-config")
 def get_map_configuration_status():
     """
-    Returns non-secret map configuration status for diagnostics.
-    Browser Google Maps rendering uses frontend VITE_GOOGLE_MAPS_API_KEY and optional VITE_GOOGLE_MAPS_MAP_ID.
+    Returns non-secret OpenStreetMap + Leaflet map configuration status for diagnostics.
     """
     return {
-        "provider": "google_maps",
-        "required_frontend_env": ["VITE_GOOGLE_MAPS_API_KEY"],
-        "optional_frontend_env": ["VITE_GOOGLE_MAPS_MAP_ID"],
-        "required_google_apis": ["Maps JavaScript API"],
-        "billing_note": "Google Cloud project billing and HTTP-referrer API key restrictions are required in production.",
+        "provider": "openstreetmap_leaflet",
+        "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "attribution": "© OpenStreetMap contributors",
+        "requires_api_key": False,
+        "optional_frontend_env": ["VITE_OSM_TILE_URL", "VITE_OSM_ATTRIBUTION"],
     }
 
 
@@ -61,7 +95,11 @@ def get_current_air_quality(
     city = city.default if isinstance(city, Param) else city
     lat = lat.default if isinstance(lat, Param) else lat
     lon = lon.default if isinstance(lon, Param) else lon
-    if lat is None or lon is None:
+
+    if (lat is None) != (lon is None):
+        raise HTTPException(status_code=422, detail="Both latitude and longitude must be provided together.")
+
+    if lat is None and lon is None:
         target_city = "Bhubaneswar" if city is None else city
         if not target_city.strip():
             raise HTTPException(status_code=422, detail="City name cannot be empty.")
@@ -71,25 +109,21 @@ def get_current_air_quality(
             if isinstance(exc, LocationResolutionError):
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        lat = geo["lat"]
-        lon = geo["lon"]
+        lat = float(geo["lat"])
+        lon = float(geo["lon"])
         city_name = geo["name"]
         state_name = geo.get("state", "India")
+        country_name = "India"
     else:
         coords_ok, coord_err = validate_coordinates(lat, lon)
         if not coords_ok:
             raise HTTPException(status_code=422, detail=coord_err or "Invalid coordinates.")
-        city_name = city.strip() if (city and city.strip()) else f"{lat:.3f}, {lon:.3f}"
-        state_name = "India"
+        lat = float(lat)  # type: ignore[arg-type]
+        lon = float(lon)  # type: ignore[arg-type]
+        city_name, state_name, country_name = _resolve_coordinates_label(lat, lon, city)
 
     raw_data = fetch_live_air_quality_data(lat, lon, city_name)
     stations_data = get_nearby_stations(city_name, lat, lon)
-
-    if (not city or not city.strip()) and stations_data and lat is not None:
-        # When querying by raw GPS coordinates without an explicit city label, use nearest matched city
-        if stations_data[0].get("city"):
-            city_name = stations_data[0]["city"]
-            state_name = stations_data[0].get("state", state_name)
 
     naqi = raw_data["naqi"]
     pollutants = raw_data["pollutants"]
@@ -98,7 +132,7 @@ def get_current_air_quality(
     location_obj = LocationInfo(
         name=city_name,
         state=state_name,
-        country="India",
+        country=country_name,
         latitude=lat,
         longitude=lon,
     )
@@ -175,7 +209,7 @@ def get_current_air_quality(
 def get_air_quality_forecast(
     lat: Optional[float] = Query(None, description="Latitude"),
     lon: Optional[float] = Query(None, description="Longitude"),
-    city: str = Query("Bhubaneswar", description="City name"),
+    city: Optional[str] = Query(None, description="City name"),
     base_aqi: Optional[int] = Query(None, description="Deprecated; live CAMS/SILAM forecast is queried directly"),
 ):
     """
@@ -185,26 +219,39 @@ def get_air_quality_forecast(
     city = city.default if isinstance(city, Param) else city
     lat = lat.default if isinstance(lat, Param) else lat
     lon = lon.default if isinstance(lon, Param) else lon
-    if lat is None or lon is None:
+
+    if (lat is None) != (lon is None):
+        raise HTTPException(status_code=422, detail="Both latitude and longitude must be provided together.")
+
+    if lat is None and lon is None:
+        target_city = "Bhubaneswar" if city is None else city
+        if not target_city.strip():
+            raise HTTPException(status_code=422, detail="City name cannot be empty.")
         try:
-            geo = geocode_indian_city(city)
+            geo = geocode_indian_city(target_city)
         except LocationResolutionError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        lat = geo["lat"]
-        lon = geo["lon"]
-        city = geo["name"]
+        lat = float(geo["lat"])
+        lon = float(geo["lon"])
+        city_name = geo["name"]
+        state_name = geo.get("state", "India")
+        country_name = "India"
     else:
         coords_ok, coord_err = validate_coordinates(lat, lon)
         if not coords_ok:
             raise HTTPException(status_code=422, detail=coord_err or "Invalid coordinates.")
+        lat = float(lat)  # type: ignore[arg-type]
+        lon = float(lon)  # type: ignore[arg-type]
+        city_name, state_name, country_name = _resolve_coordinates_label(lat, lon, city)
 
-    forecasts = fetch_live_air_quality_forecast(lat, lon, city)
+    forecasts = fetch_live_air_quality_forecast(lat, lon, city_name)
 
     location_obj = LocationInfo(
-        name=city,
-        country="India",
+        name=city_name,
+        state=state_name,
+        country=country_name,
         latitude=lat,
         longitude=lon,
     )

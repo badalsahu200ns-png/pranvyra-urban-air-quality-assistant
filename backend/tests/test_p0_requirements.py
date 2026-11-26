@@ -320,14 +320,122 @@ class TestP0Requirements(unittest.TestCase):
         self.assertIn("Deterministic", res_fb.provenance)
 
     # --------------------------------------------------
-    # P0-B: Google Maps Non-Secret Config Endpoint
+    # P0-B: OpenStreetMap + Leaflet Map Config & Coordinate/Search HTTP Tests
     # --------------------------------------------------
-    def test_google_maps_config_endpoint_non_secret(self):
-        """Map config endpoint documents Google Maps requirements without exposing secrets."""
+    def test_openstreetmap_leaflet_config_endpoint_non_secret(self):
+        """Map config endpoint documents OpenStreetMap + Leaflet without requiring API keys."""
         cfg = get_map_configuration_status()
-        self.assertEqual(cfg["provider"], "google_maps")
-        self.assertIn("VITE_GOOGLE_MAPS_API_KEY", cfg["required_frontend_env"])
+        self.assertEqual(cfg["provider"], "openstreetmap_leaflet")
+        self.assertFalse(cfg["requires_api_key"])
+        self.assertEqual(cfg["tile_url"], "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+        self.assertIn("OpenStreetMap", cfg["attribution"])
+        self.assertIn("VITE_OSM_TILE_URL", cfg["optional_frontend_env"])
         self.assertNotIn("api_key", cfg)
+        self.assertNotIn("VITE_GOOGLE_MAPS_API_KEY", str(cfg))
+
+    def test_osm_air_quality_http_gps_search_and_validation(self):
+        """FastAPI TestClient checks for /map-config, GPS coordinates, reverse-geocode fallback, and /search."""
+        from datetime import datetime, timezone
+        from fastapi.testclient import TestClient
+        from app.main import app
+        from app.services import open_meteo
+
+        open_meteo._REVERSE_GEOCODE_CACHE.clear()
+        open_meteo._SEARCH_CACHE.clear()
+        open_meteo._GEOCODE_CACHE.clear()
+        client = TestClient(app)
+
+        # 1. /api/air-quality/map-config returns OpenStreetMap + Leaflet contract
+        map_cfg = client.get("/api/air-quality/map-config")
+        self.assertEqual(map_cfg.status_code, 200)
+        self.assertEqual(map_cfg.json()["provider"], "openstreetmap_leaflet")
+        self.assertFalse(map_cfg.json()["requires_api_key"])
+
+        # 2. Partial or out-of-range coordinates return HTTP 422
+        self.assertEqual(client.get("/api/air-quality/current?lat=20.3").status_code, 422)
+        self.assertEqual(client.get("/api/air-quality/current?lat=99&lon=85").status_code, 422)
+        self.assertEqual(client.get("/api/air-quality/forecast?lon=85.8").status_code, 422)
+        self.assertEqual(client.get("/api/air-quality/search?q=%20%20").status_code, 422)
+
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:00")
+
+        def fake_get(url, params=None, headers=None, timeout=None):
+            resp = MagicMock()
+            if "nominatim.openstreetmap.org" in url:
+                resp.status_code = 200
+                resp.json.return_value = {
+                    "address": {"city": "Jaipur", "state": "Rajasthan", "country": "India"}
+                }
+            elif "geocoding-api.open-meteo.com" in url:
+                resp.status_code = 200
+                resp.json.return_value = {
+                    "results": [
+                        {
+                            "name": "Cuttack",
+                            "admin1": "Odisha",
+                            "country": "India",
+                            "latitude": 20.4625,
+                            "longitude": 85.883,
+                        }
+                    ]
+                }
+            elif "air-quality-api.open-meteo.com" in url:
+                resp.status_code = 200
+                resp.json.return_value = {
+                    "current": {
+                        "time": now_iso,
+                        "pm2_5": 42.0,
+                        "pm10": 78.0,
+                        "nitrogen_dioxide": 24.0,
+                    },
+                    "current_units": {
+                        "pm2_5": "µg/m³",
+                        "pm10": "µg/m³",
+                        "nitrogen_dioxide": "µg/m³",
+                    },
+                }
+            elif "https://api.open-meteo.com" in url:
+                resp.status_code = 200
+                resp.json.return_value = {
+                    "current": {"time": now_iso, "temperature_2m": 26.5, "relative_humidity_2m": 50, "wind_speed_10m": 8.0, "wind_direction_10m": 120}
+                }
+            else:
+                resp.status_code = 404
+                resp.json.return_value = {}
+            return resp
+
+        # 3. GPS coordinate lookup resolves non-registry Jaipur via Nominatim
+        with patch("app.services.open_meteo.requests.get", side_effect=fake_get):
+            gps_res = client.get("/api/air-quality/current?lat=26.9124&lon=75.7873")
+            self.assertEqual(gps_res.status_code, 200)
+            body = gps_res.json()
+            self.assertEqual(body["location"]["name"], "Jaipur")
+            self.assertAlmostEqual(body["location"]["latitude"], 26.9124, places=3)
+            self.assertAlmostEqual(body["location"]["longitude"], 75.7873, places=3)
+
+            # 4. City search endpoint returns validated Open-Meteo result
+            search_res = client.get("/api/air-quality/search?q=Cuttack&limit=5")
+            self.assertEqual(search_res.status_code, 200)
+            s_body = search_res.json()
+            self.assertGreaterEqual(len(s_body["results"]), 1)
+            self.assertEqual(s_body["results"][0]["name"], "Cuttack")
+
+        # 5. Nominatim outage falls back honestly to coordinate label (never Bhubaneswar)
+        open_meteo._REVERSE_GEOCODE_CACHE.clear()
+
+        def fake_get_no_nominatim(url, params=None, headers=None, timeout=None):
+            if "nominatim.openstreetmap.org" in url:
+                err = MagicMock()
+                err.status_code = 503
+                return err
+            return fake_get(url, params=params, headers=headers, timeout=timeout)
+
+        with patch("app.services.open_meteo.requests.get", side_effect=fake_get_no_nominatim):
+            fallback_res = client.get("/api/air-quality/current?lat=26.9124&lon=75.7873")
+            self.assertEqual(fallback_res.status_code, 200)
+            fb_name = fallback_res.json()["location"]["name"]
+            self.assertIn("26.912", fb_name)
+            self.assertNotIn("Bhubaneswar", fb_name)
 
 
 if __name__ == "__main__":

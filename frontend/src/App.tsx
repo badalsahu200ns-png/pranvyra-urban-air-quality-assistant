@@ -15,12 +15,13 @@ import { GreenImpact } from './components/modules/GreenImpact';
 import { AICopilot } from './components/modules/AICopilot';
 import { CommunityAction } from './components/modules/CommunityAction';
 import {
+  ActiveLocationQuery,
   AirQualityCurrentResponse,
   Language,
   NavTab,
   ThemeConfig
 } from './types';
-import { fetchCurrentAirQuality } from './services/api';
+import { fetchAirQualityByQuery, isValidCoordinatePair } from './services/api';
 import {
   loadStoredCity,
   saveStoredCity,
@@ -33,6 +34,10 @@ import {
 export const App: React.FC = () => {
   const [language, setLanguage] = useState<Language>(loadStoredLanguage);
   const [currentCity, setCurrentCity] = useState<string>(loadStoredCity);
+  const [activeLocation, setActiveLocation] = useState<ActiveLocationQuery>(() => {
+    const initialCity = loadStoredCity();
+    return { city: initialCity, label: initialCity };
+  });
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
 
   const [currentData, setCurrentData] = useState<AirQualityCurrentResponse | null>(null);
@@ -46,10 +51,10 @@ export const App: React.FC = () => {
   const [themeConfig, setThemeConfig] = useState<ThemeConfig>(loadThemeConfig);
   const [voiceQuery, setVoiceQuery] = useState<string | undefined>(undefined);
 
-  // Load air quality on mount and when city changes
+  // Load air quality on mount and when active location changes (preserving GPS coords)
   useEffect(() => {
-    loadCityAirQuality(currentCity);
-  }, [currentCity]);
+    loadLocationAirQuality(activeLocation);
+  }, [activeLocation]);
 
   // Apply semantic theme tokens to document root
   useEffect(() => {
@@ -70,11 +75,18 @@ export const App: React.FC = () => {
     document.documentElement.dataset.highContrast = themeConfig.highContrast ? 'true' : 'false';
   }, [themeConfig.mode, themeConfig.highContrast]);
 
-  const loadCityAirQuality = async (city: string) => {
+  const loadLocationAirQuality = async (query: ActiveLocationQuery) => {
     setIsLoading(true);
     try {
-      const data = await fetchCurrentAirQuality(city);
+      const data = await fetchAirQualityByQuery(query);
       setCurrentData(data);
+      const resolvedName = data?.location?.name || query.label || query.city;
+      if (resolvedName) {
+        setCurrentCity(resolvedName);
+        if (data.status !== 'unavailable' && !isValidCoordinatePair(query.latitude, query.longitude)) {
+          saveStoredCity(resolvedName);
+        }
+      }
     } catch (err) {
       console.warn('Failed to load air quality', err);
     } finally {
@@ -83,8 +95,30 @@ export const App: React.FC = () => {
   };
 
   const handleCityChange = (city: string) => {
-    setCurrentCity(city);
-    saveStoredCity(city);
+    const trimmed = city.trim();
+    if (!trimmed) return;
+    setCurrentCity(trimmed);
+    setActiveLocation({ city: trimmed, label: trimmed });
+    saveStoredCity(trimmed);
+  };
+
+  const handleLocationSelect = (query: ActiveLocationQuery) => {
+    if (isValidCoordinatePair(query.latitude, query.longitude)) {
+      const displayLabel =
+        query.label ||
+        query.city ||
+        `Coordinates (${(query.latitude as number).toFixed(3)}, ${(query.longitude as number).toFixed(3)})`;
+      setCurrentCity(displayLabel);
+      setActiveLocation({
+        latitude: query.latitude,
+        longitude: query.longitude,
+        label: displayLabel,
+      });
+      return;
+    }
+    if (query.city) {
+      handleCityChange(query.city);
+    }
   };
 
   const handleLanguageChange = (lang: Language) => {
@@ -128,6 +162,7 @@ export const App: React.FC = () => {
         onLanguageChange={handleLanguageChange}
         currentCity={currentCity}
         onCityChange={handleCityChange}
+        onLocationSelect={handleLocationSelect}
         aqi={currentData?.aqi ?? null}
         category={currentData?.category || 'Unavailable'}
         activeTab={activeTab}

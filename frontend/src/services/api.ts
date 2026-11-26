@@ -1,6 +1,9 @@
 import {
+  ActiveLocationQuery,
   AirQualityCurrentResponse,
   AirQualityForecastResponse,
+  LocationInfo,
+  MapConfigResponse,
   SimulationResponse,
   FamilyProfile,
   FamilyGuidanceResponse,
@@ -30,6 +33,40 @@ import { generateClientGreeting } from './greeting';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
+export function isValidCoordinatePair(
+  lat?: number | null,
+  lon?: number | null
+): lat is number {
+  return (
+    typeof lat === 'number' &&
+    typeof lon === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180 &&
+    !(lat === 0 && lon === 0)
+  );
+}
+
+function normalizeLocationInfo(
+  loc: Partial<LocationInfo> | undefined | null,
+  fallbackName: string,
+  fallbackLat?: number | null,
+  fallbackLon?: number | null
+): LocationInfo {
+  const rawLat = loc?.latitude ?? fallbackLat;
+  const rawLon = loc?.longitude ?? fallbackLon;
+  const hasCoords = isValidCoordinatePair(rawLat, rawLon);
+  return {
+    name: loc?.name || fallbackName,
+    state: loc?.state,
+    country: loc?.country || 'India',
+    ...(hasCoords ? { latitude: rawLat as number, longitude: rawLon as number } : {}),
+  };
+}
+
 async function extractErrorDetail(res: Response, fallbackMsg: string): Promise<string> {
   try {
     const body = await res.json();
@@ -40,34 +77,88 @@ async function extractErrorDetail(res: Response, fallbackMsg: string): Promise<s
   return `${fallbackMsg} (HTTP ${res.status})`;
 }
 
-export async function fetchCurrentAirQuality(city: string = 'Bhubaneswar'): Promise<AirQualityCurrentResponse> {
+export async function fetchMapConfig(): Promise<MapConfigResponse> {
+  const defaultConfig: MapConfigResponse = {
+    provider: 'openstreetmap_leaflet',
+    tile_url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap contributors',
+    requires_api_key: false,
+    optional_frontend_env: ['VITE_OSM_TILE_URL', 'VITE_OSM_ATTRIBUTION'],
+  };
   try {
-    const res = await fetch(`${API_BASE}/api/air-quality/current?city=${encodeURIComponent(city)}`);
-    if (!res.ok) {
-      const detail = await extractErrorDetail(res, 'Air quality request failed');
-      return buildUnavailableAirQuality(city, detail);
-    }
+    const res = await fetch(`${API_BASE}/api/air-quality/map-config`);
+    if (!res.ok) return defaultConfig;
     return await res.json();
-  } catch (err: any) {
-    console.warn('Air quality backend unavailable', err);
-    return buildUnavailableAirQuality(city, 'Backend air-quality service is unreachable. Please verify the API server is running.');
+  } catch {
+    return defaultConfig;
   }
 }
 
-export async function fetchAirQualityByCoords(lat: number, lon: number): Promise<AirQualityCurrentResponse> {
+export async function fetchCurrentAirQuality(city: string = 'Bhubaneswar'): Promise<AirQualityCurrentResponse> {
+  const trimmedCity = city.trim() || 'Bhubaneswar';
+  try {
+    const res = await fetch(`${API_BASE}/api/air-quality/current?city=${encodeURIComponent(trimmedCity)}`);
+    if (!res.ok) {
+      const detail = await extractErrorDetail(res, 'Air quality request failed');
+      return buildUnavailableAirQuality(trimmedCity, detail);
+    }
+    const data: AirQualityCurrentResponse = await res.json();
+    return {
+      ...data,
+      location: normalizeLocationInfo(data.location, trimmedCity),
+    };
+  } catch (err: any) {
+    console.warn('Air quality backend unavailable', err);
+    return buildUnavailableAirQuality(trimmedCity, 'Backend air-quality service is unreachable. Please verify the API server is running.');
+  }
+}
+
+export async function fetchAirQualityByCoords(
+  lat: number,
+  lon: number,
+  label?: string
+): Promise<AirQualityCurrentResponse> {
+  if (!isValidCoordinatePair(lat, lon)) {
+    return buildUnavailableAirQuality(
+      label || 'Unavailable Location',
+      'Invalid or unavailable GPS coordinates provided.',
+      null,
+      null
+    );
+  }
+  const coordLabel = label?.trim() || `Coordinates (${lat.toFixed(3)}, ${lon.toFixed(3)})`;
   try {
     const res = await fetch(`${API_BASE}/api/air-quality/current?lat=${lat}&lon=${lon}`);
     if (!res.ok) {
       const detail = await extractErrorDetail(res, 'Coordinate air quality lookup failed');
-      return buildUnavailableAirQuality(`${lat.toFixed(3)}, ${lon.toFixed(3)}`, detail, lat, lon);
+      return buildUnavailableAirQuality(coordLabel, detail, lat, lon);
     }
-    return await res.json();
+    const data: AirQualityCurrentResponse = await res.json();
+    return {
+      ...data,
+      location: normalizeLocationInfo(data.location, coordLabel, lat, lon),
+    };
   } catch {
-    return buildUnavailableAirQuality(`${lat.toFixed(3)}, ${lon.toFixed(3)}`, 'Backend air-quality service is unreachable.', lat, lon);
+    return buildUnavailableAirQuality(coordLabel, 'Backend air-quality service is unreachable.', lat, lon);
   }
 }
 
-export async function fetchAirQualityForecast(lat: number, lon: number, city: string, _baseAqi?: number): Promise<AirQualityForecastResponse> {
+export async function fetchAirQualityByQuery(query: ActiveLocationQuery): Promise<AirQualityCurrentResponse> {
+  if (isValidCoordinatePair(query.latitude, query.longitude)) {
+    return fetchAirQualityByCoords(query.latitude as number, query.longitude as number, query.label);
+  }
+  return fetchCurrentAirQuality(query.city || query.label || 'Bhubaneswar');
+}
+
+export async function fetchAirQualityForecast(
+  lat: number | null | undefined,
+  lon: number | null | undefined,
+  city: string,
+  _baseAqi?: number
+): Promise<AirQualityForecastResponse> {
+  if (!isValidCoordinatePair(lat, lon)) {
+    return buildUnavailableForecast(city, null, null, 'Valid coordinates are unavailable for forecast lookup.');
+  }
   try {
     const url = `${API_BASE}/api/air-quality/forecast?lat=${lat}&lon=${lon}&city=${encodeURIComponent(city)}`;
     const res = await fetch(url);
@@ -75,7 +166,11 @@ export async function fetchAirQualityForecast(lat: number, lon: number, city: st
       const detail = await extractErrorDetail(res, 'Forecast request failed');
       return buildUnavailableForecast(city, lat, lon, detail);
     }
-    return await res.json();
+    const data: AirQualityForecastResponse = await res.json();
+    return {
+      ...data,
+      location: normalizeLocationInfo(data.location, city, lat, lon),
+    };
   } catch {
     return buildUnavailableForecast(city, lat, lon, 'Backend air-quality forecast service is unreachable.');
   }
@@ -473,10 +568,10 @@ export async function fetchDailyBriefing(city: string, language: 'en' | 'hi' = '
 }
 
 // Weather Intelligence Endpoints (never fabricate weather when backend/provider fails)
-export async function fetchCurrentWeather(city: string = 'Bhubaneswar', lat?: number, lon?: number): Promise<WeatherCurrentResponse> {
+export async function fetchCurrentWeather(city: string = 'Bhubaneswar', lat?: number | null, lon?: number | null): Promise<WeatherCurrentResponse> {
   try {
     let url = `${API_BASE}/api/weather/current?city=${encodeURIComponent(city)}`;
-    if (lat !== undefined && lon !== undefined) {
+    if (isValidCoordinatePair(lat, lon)) {
       url += `&lat=${lat}&lon=${lon}`;
     }
     const res = await fetch(url);
@@ -490,10 +585,10 @@ export async function fetchCurrentWeather(city: string = 'Bhubaneswar', lat?: nu
   }
 }
 
-export async function fetchHourlyWeather(city: string = 'Bhubaneswar', lat?: number, lon?: number): Promise<WeatherHourlyResponse> {
+export async function fetchHourlyWeather(city: string = 'Bhubaneswar', lat?: number | null, lon?: number | null): Promise<WeatherHourlyResponse> {
   try {
     let url = `${API_BASE}/api/weather/hourly?city=${encodeURIComponent(city)}`;
-    if (lat !== undefined && lon !== undefined) {
+    if (isValidCoordinatePair(lat, lon)) {
       url += `&lat=${lat}&lon=${lon}`;
     }
     const res = await fetch(url);
@@ -507,10 +602,10 @@ export async function fetchHourlyWeather(city: string = 'Bhubaneswar', lat?: num
   }
 }
 
-export async function fetchWeatherForecast(city: string = 'Bhubaneswar', lat?: number, lon?: number): Promise<WeatherForecastResponse> {
+export async function fetchWeatherForecast(city: string = 'Bhubaneswar', lat?: number | null, lon?: number | null): Promise<WeatherForecastResponse> {
   try {
     let url = `${API_BASE}/api/weather/forecast?city=${encodeURIComponent(city)}`;
-    if (lat !== undefined && lon !== undefined) {
+    if (isValidCoordinatePair(lat, lon)) {
       url += `&lat=${lat}&lon=${lon}`;
     }
     const res = await fetch(url);
@@ -560,10 +655,11 @@ export async function fetchVoiceGreeting(
 function buildUnavailableAirQuality(
   city: string,
   reason: string,
-  lat: number = 0,
-  lon: number = 0
+  lat?: number | null,
+  lon?: number | null
 ): AirQualityCurrentResponse {
   const now = new Date().toISOString();
+  const hasValidCoords = isValidCoordinatePair(lat, lon);
   return {
     status: 'unavailable',
     error_detail: reason,
@@ -571,8 +667,7 @@ function buildUnavailableAirQuality(
       name: city,
       state: 'India',
       country: 'India',
-      latitude: lat,
-      longitude: lon,
+      ...(hasValidCoords ? { latitude: lat as number, longitude: lon as number } : {}),
     },
     aqi: null,
     category: 'Data Unavailable',
@@ -605,11 +700,21 @@ function buildUnavailableAirQuality(
   };
 }
 
-function buildUnavailableForecast(city: string, lat: number, lon: number, reason: string): AirQualityForecastResponse {
+function buildUnavailableForecast(
+  city: string,
+  lat: number | null | undefined,
+  lon: number | null | undefined,
+  reason: string
+): AirQualityForecastResponse {
+  const hasValidCoords = isValidCoordinatePair(lat, lon);
   return {
     status: 'unavailable',
     error_detail: reason,
-    location: { name: city, country: 'India', latitude: lat, longitude: lon },
+    location: {
+      name: city,
+      country: 'India',
+      ...(hasValidCoords ? { latitude: lat as number, longitude: lon as number } : {}),
+    },
     hourly_trends: [],
     daily_projections: [],
     forecast_provenance: 'UNAVAILABLE',

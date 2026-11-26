@@ -13,7 +13,7 @@ def compare_route_exposure(req: RouteComparisonRequest):
     Exposure-aware route comparison endpoint.
 
     Scientific Integrity Rule:
-    Real-time road-corridor routing (OSRM/Maps) and hyperlocal corridor station
+    Real-time road-corridor routing (OSRM/OpenStreetMap) and hyperlocal corridor station
     telemetry are not connected in this deployment. Rather than fabricating
     Bhubaneswar/Delhi PM2.5 readings or 88% station coverage, this endpoint
     honestly reports has_sufficient_coverage=False and defers route selection.
@@ -25,7 +25,7 @@ def compare_route_exposure(req: RouteComparisonRequest):
 
     methodology = (
         "AirSafe concentration-time exposure comparison (C * t in ug*h/m3) requires verified "
-        "route geometry (OSRM/Maps) and spatially matched live roadside/CAAQMS pollutant telemetry."
+        "route geometry (OSRM/OpenStreetMap) and spatially matched live roadside/CAAQMS pollutant telemetry."
     )
 
     limitations = (

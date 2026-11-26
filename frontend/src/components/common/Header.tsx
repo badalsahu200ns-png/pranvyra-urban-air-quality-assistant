@@ -1,16 +1,27 @@
-import React, { useState } from 'react';
-import { MapPin, Globe, Mic, Mail, RotateCcw, Menu, X, ChevronDown, Crosshair, Settings, Palette } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { MapPin, Globe, Mic, Mail, RotateCcw, Menu, X, ChevronDown, Crosshair, Settings, Palette, Search, AlertCircle } from 'lucide-react';
 import { Logo } from './Logo';
 import { AqiBadge } from './AqiBadge';
 import { translations } from '../../i18n/translations';
-import { Language, NavTab } from '../../types';
-import { fetchAirQualityByCoords } from '../../services/api';
+import { ActiveLocationQuery, Language, NavTab } from '../../types';
+import { fetchAirQualityByCoords, isValidCoordinatePair } from '../../services/api';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+interface CitySearchCandidate {
+  name: string;
+  state: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+}
 
 interface HeaderProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
   currentCity: string;
   onCityChange: (city: string) => void;
+  onLocationSelect?: (query: ActiveLocationQuery) => void;
   aqi: number | null;
   category: string;
   activeTab: NavTab;
@@ -40,6 +51,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLanguageChange,
   currentCity,
   onCityChange,
+  onLocationSelect,
   aqi,
   category,
   activeTab,
@@ -54,30 +66,172 @@ export const Header: React.FC<HeaderProps> = ({
   const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [citySearchQuery, setCitySearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<CitySearchCandidate[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsCityDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCityDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    const q = citySearchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/air-quality/search?q=${encodeURIComponent(q)}&limit=5`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) {
+          setSearchResults([]);
+          return;
+        }
+        const data = await res.json();
+        setSearchResults(Array.isArray(data?.results) ? data.results : []);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          setSearchResults([]);
+        }
+      } finally {
+        setIsSearching(false);
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [citySearchQuery]);
+
+  const handleSelectCity = (city: string) => {
+    const trimmed = city.trim();
+    if (!trimmed) return;
+    setLocationError(null);
+    onCityChange(trimmed);
+    setCitySearchQuery('');
+    setSearchResults([]);
+    setIsCityDropdownOpen(false);
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleCitySearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchResults.length > 0) {
+      handleSelectCity(searchResults[0].name);
+      return;
+    }
+    if (citySearchQuery.trim()) {
+      handleSelectCity(citySearchQuery);
+    }
+  };
 
   const handleLocateMe = () => {
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      setIsLocating(true);
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            const data = await fetchAirQualityByCoords(pos.coords.latitude, pos.coords.longitude);
-            if (data?.location?.name) {
-              onCityChange(data.location.name);
-            }
-          } catch (e) {
-            console.warn('Geolocation air quality error', e);
-          } finally {
-            setIsLocating(false);
-          }
-        },
-        () => {
-          setIsLocating(false);
-          alert(language === 'hi' ? 'स्थान (GPS) अनुमति आवश्यक है।' : 'Please allow location permission in browser to detect nearest CAAQMS station.');
-        },
-        { timeout: 8000 }
+    setLocationError(null);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError(
+        language === 'hi'
+          ? 'इस ब्राउज़र में GPS स्थान सुविधा उपलब्ध नहीं है। कृपया शहर चुनें।'
+          : 'Browser geolocation is unavailable on this device. Please select or search a city.'
       );
+      return;
     }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          if (!isValidCoordinatePair(latitude, longitude)) {
+            setLocationError(
+              language === 'hi'
+                ? 'अमान्य GPS निर्देशांक प्राप्त हुए। कृपया शहर चुनें।'
+                : 'Received invalid GPS coordinates. Please select or search a city.'
+            );
+            return;
+          }
+
+          if (onLocationSelect) {
+            onLocationSelect({ latitude, longitude });
+            setIsCityDropdownOpen(false);
+            setIsMobileMenuOpen(false);
+            return;
+          }
+
+          const data = await fetchAirQualityByCoords(latitude, longitude);
+          if (data.status === 'unavailable') {
+            setLocationError(
+              data.error_detail ||
+                (language === 'hi'
+                  ? 'आपके GPS स्थान के लिए वायु गुणवत्ता डेटा उपलब्ध नहीं है।'
+                  : 'Air-quality telemetry is currently unavailable for your GPS coordinates.')
+            );
+            return;
+          }
+          if (data.location?.name) {
+            onCityChange(data.location.name);
+            setIsCityDropdownOpen(false);
+            setIsMobileMenuOpen(false);
+          }
+        } catch (e) {
+          console.warn('Geolocation air quality error', e);
+          setLocationError(
+            language === 'hi'
+              ? 'स्थान-आधारित वायु गुणवत्ता प्राप्त करने में त्रुटि हुई।'
+              : 'Unable to resolve air quality for your current GPS location.'
+          );
+        } finally {
+          setIsLocating(false);
+        }
+      },
+      (err) => {
+        setIsLocating(false);
+        if (err?.code === 1) {
+          setLocationError(
+            language === 'hi'
+              ? 'स्थान (GPS) अनुमति अस्वीकृत है। कृपया ब्राउज़र में अनुमति दें या ऊपर शहर खोजें।'
+              : 'Location permission denied. Allow GPS access in browser settings or search a city.'
+          );
+        } else if (err?.code === 3) {
+          setLocationError(
+            language === 'hi'
+              ? 'GPS स्थान प्राप्त करने का समय समाप्त हो गया। कृपया पुनः प्रयास करें या शहर खोजें।'
+              : 'GPS location lookup timed out. Please retry or search for your city.'
+          );
+        } else {
+          setLocationError(
+            language === 'hi'
+              ? 'वर्तमान GPS निर्देशांक उपलब्ध नहीं हैं। कृपया शहर चुनें।'
+              : 'Unable to determine your GPS coordinates right now. Please select or search a city.'
+          );
+        }
+      },
+      { timeout: 8000, enableHighAccuracy: false, maximumAge: 60000 }
+    );
   };
 
   const navItems: { key: NavTab; label: string }[] = [
@@ -111,16 +265,16 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Center Info: City Selector + Live AQI Severity */}
           <div className="hidden md:flex items-center gap-2.5 min-w-0">
             {/* City Selector Dropdown */}
-            <div className="relative flex items-center gap-1.5">
+            <div ref={dropdownRef} className="relative flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsCityDropdownOpen(!isCityDropdownOpen)}
                 aria-expanded={isCityDropdownOpen}
                 aria-haspopup="listbox"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-hover border border-token text-xs font-semibold text-ink transition whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-secondary hover:bg-surface-hover border border-token text-xs font-semibold text-ink transition whitespace-nowrap max-w-[200px]"
               >
                 <MapPin className="w-3.5 h-3.5 text-brand shrink-0" />
-                <span>{currentCity}</span>
+                <span className="truncate">{currentCity}</span>
                 <ChevronDown className="w-3 h-3 text-ink-secondary shrink-0" />
               </button>
 
@@ -129,9 +283,9 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={handleLocateMe}
                 disabled={isLocating}
-                title={language === 'hi' ? 'निकटतम CAAQMS स्टेशन खोजें (GPS)' : 'Find nearest CAAQMS station (GPS)'}
+                title={language === 'hi' ? 'निकटतम स्टेशन खोजें (GPS)' : 'Use my GPS coordinates'}
                 className="p-2 rounded-full bg-surface-secondary hover:bg-surface-hover border border-token text-ink-secondary hover:text-brand transition"
-                aria-label="Find nearest CAAQMS station by GPS"
+                aria-label="Use current GPS location"
               >
                 <Crosshair className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin text-brand' : ''}`} />
               </button>
@@ -139,10 +293,59 @@ export const Header: React.FC<HeaderProps> = ({
               {isCityDropdownOpen && (
                 <div
                   role="listbox"
-                  aria-label="Quick select city"
-                  className="absolute left-0 top-full mt-2 w-52 bg-surface border border-token rounded-xl shadow-2xl py-2 z-50 animate-fadeIn"
-                  onMouseLeave={() => setIsCityDropdownOpen(false)}
+                  aria-label="Select or search city"
+                  className="absolute left-0 top-full mt-2 w-72 bg-surface border border-token rounded-xl shadow-2xl py-2 z-50 animate-fadeIn max-h-[75vh] overflow-y-auto"
                 >
+                  {/* City Search Form inside Desktop Dropdown */}
+                  <form onSubmit={handleCitySearchSubmit} className="px-3 pb-2 border-b border-token space-y-1.5">
+                    <div className="relative flex items-center gap-1.5">
+                      <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={citySearchQuery}
+                        onChange={(e) => setCitySearchQuery(e.target.value)}
+                        placeholder={t.common.searchPlaceholder}
+                        aria-label={t.common.searchPlaceholder}
+                        className="ui-input pl-8 pr-2 py-1.5 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="ui-btn-primary px-2.5 py-1.5 text-[11px] shrink-0"
+                      >
+                        {language === 'hi' ? 'खोजें' : 'Go'}
+                      </button>
+                    </div>
+
+                    {isSearching && (
+                      <div className="text-[11px] text-ink-secondary px-1">
+                        {language === 'hi' ? 'शहर खोजे जा रहे हैं...' : 'Searching Indian cities...'}
+                      </div>
+                    )}
+
+                    {!isSearching && searchResults.length > 0 && (
+                      <div className="space-y-0.5 pt-1">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted px-1">
+                          {language === 'hi' ? 'खोज परिणाम' : 'Search Results'}
+                        </div>
+                        {searchResults.map((candidate, idx) => (
+                          <button
+                            key={`${candidate.name}-${candidate.latitude}-${candidate.longitude}-${idx}`}
+                            type="button"
+                            role="option"
+                            aria-selected={currentCity.toLowerCase() === candidate.name.toLowerCase()}
+                            onClick={() => handleSelectCity(candidate.name)}
+                            className="w-full text-left px-2 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover transition flex items-center justify-between gap-2"
+                          >
+                            <span className="font-semibold truncate">{candidate.name}</span>
+                            <span className="text-[10px] text-ink-secondary shrink-0 truncate max-w-[110px]">
+                              {candidate.state}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </form>
+
                   <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted border-b border-token">
                     {t.common.quickCities}
                   </div>
@@ -154,10 +357,7 @@ export const Header: React.FC<HeaderProps> = ({
                         type="button"
                         role="option"
                         aria-selected={isSelected}
-                        onClick={() => {
-                          onCityChange(city);
-                          setIsCityDropdownOpen(false);
-                        }}
+                        onClick={() => handleSelectCity(city)}
                         className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between ${
                           isSelected
                             ? 'bg-brand text-brand-fg font-bold'
@@ -292,25 +492,69 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Mobile Menu Dropdown */}
       {isMobileMenuOpen && (
         <div className="md:hidden bg-surface border-b border-token px-4 py-3 space-y-3 shadow-lg">
-          {/* Mobile City Selector & AQI */}
+          {/* Mobile City Selector, GPS & AQI */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-token">
-            <div className="flex items-center gap-1.5 text-xs text-ink font-semibold">
-              <MapPin className="w-3.5 h-3.5 text-brand" />
-              <span>{currentCity}</span>
+            <div className="flex items-center gap-1.5 text-xs text-ink font-semibold min-w-0">
+              <MapPin className="w-3.5 h-3.5 text-brand shrink-0" />
+              <span className="truncate">{currentCity}</span>
+              <button
+                type="button"
+                onClick={handleLocateMe}
+                disabled={isLocating}
+                title={language === 'hi' ? 'निकटतम स्टेशन खोजें (GPS)' : 'Use my GPS coordinates'}
+                aria-label="Use current GPS location"
+                className="ml-1 p-1.5 rounded-full bg-surface-secondary hover:bg-surface-hover border border-token text-ink-secondary hover:text-brand transition"
+              >
+                <Crosshair className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin text-brand' : ''}`} />
+              </button>
             </div>
             <AqiBadge aqi={aqi} category={category} size="sm" />
           </div>
 
+          {/* Mobile City Search */}
+          <form onSubmit={handleCitySearchSubmit} className="space-y-1.5">
+            <div className="relative flex items-center gap-1.5">
+              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={citySearchQuery}
+                onChange={(e) => setCitySearchQuery(e.target.value)}
+                placeholder={t.common.searchPlaceholder}
+                aria-label={t.common.searchPlaceholder}
+                className="ui-input pl-8 pr-2 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="ui-btn-primary px-3 py-1.5 text-xs shrink-0"
+              >
+                {language === 'hi' ? 'खोजें' : 'Go'}
+              </button>
+            </div>
+
+            {!isSearching && searchResults.length > 0 && (
+              <div className="bg-surface-secondary border border-token rounded-xl p-1.5 space-y-1">
+                {searchResults.map((candidate, idx) => (
+                  <button
+                    key={`mob-${candidate.name}-${candidate.latitude}-${candidate.longitude}-${idx}`}
+                    type="button"
+                    onClick={() => handleSelectCity(candidate.name)}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-ink hover:bg-surface-hover transition flex items-center justify-between gap-2"
+                  >
+                    <span className="font-semibold truncate">{candidate.name}</span>
+                    <span className="text-[10px] text-ink-secondary shrink-0">{candidate.state}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+
           {/* City quick options */}
           <div className="flex flex-wrap gap-1.5 pb-2">
-            {QUICK_CITIES.slice(0, 6).map((c) => (
+            {QUICK_CITIES.map((c) => (
               <button
                 key={c}
                 type="button"
-                onClick={() => {
-                  onCityChange(c);
-                  setIsMobileMenuOpen(false);
-                }}
+                onClick={() => handleSelectCity(c)}
                 className={`text-[11px] px-2.5 py-1 rounded-md font-semibold transition ${
                   currentCity.toLowerCase() === c.toLowerCase()
                     ? 'bg-brand text-brand-fg'
@@ -342,6 +586,29 @@ export const Header: React.FC<HeaderProps> = ({
                 {item.label}
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Accessible Inline Geolocation / Location Lookup Error Banner */}
+      {locationError && (
+        <div
+          role="alert"
+          className="bg-surface-secondary border-t border-[var(--status-warn-border)] px-4 py-2 text-xs text-[var(--status-warn-fg)]"
+        >
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{locationError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLocationError(null)}
+              aria-label={language === 'hi' ? 'चेतावनी बंद करें' : 'Dismiss location alert'}
+              className="p-1 rounded hover:bg-surface-hover shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}

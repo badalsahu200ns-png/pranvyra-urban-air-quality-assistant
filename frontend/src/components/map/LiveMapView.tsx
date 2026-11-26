@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Crosshair,
+  Layers,
   Loader2,
   MapPin,
+  Maximize2,
   ShieldCheck,
   User,
   XCircle,
@@ -13,15 +15,19 @@ import {
   loadMapAvatarPreference,
   saveMapAvatarPreference,
 } from '../../services/storage';
-import { GoogleMapProvider, useGoogleMaps } from './GoogleMapProvider';
 import {
+  CPCB_AQI_TIERS,
   ConsentedUserLocation,
-  GoogleAirQualityMap,
-} from './GoogleAirQualityMap';
+  LeafletAirQualityMap,
+  MapMetricMode,
+  UNAVAILABLE_AQI_COLOR,
+  getHeatmapEligiblePoints,
+  isPlottableCoordinate,
+} from './LeafletAirQualityMap';
 
-interface LiveMapViewProps {
-  latitude: number;
-  longitude: number;
+export interface LiveMapViewProps {
+  latitude: number | null | undefined;
+  longitude: number | null | undefined;
   cityName: string;
   aqi: number | null;
   category: string;
@@ -31,9 +37,11 @@ interface LiveMapViewProps {
   timestamp?: string | null;
   observationType?: string;
   freshnessStatus?: string;
+  pm25?: number | null;
+  pm10?: number | null;
 }
 
-const LiveMapInner: React.FC<LiveMapViewProps> = ({
+export const LiveMapView: React.FC<LiveMapViewProps> = ({
   latitude,
   longitude,
   cityName,
@@ -45,8 +53,10 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
   timestamp,
   observationType,
   freshnessStatus,
+  pm25 = null,
+  pm10 = null,
 }) => {
-  const { status, errorMessage, mapId } = useGoogleMaps();
+  const isHi = language === 'hi';
   const [avatarPreference, setAvatarPreference] = useState<MapAvatarPreference>(
     loadMapAvatarPreference
   );
@@ -55,7 +65,41 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
   const [geoError, setGeoError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<ConsentedUserLocation | null>(null);
 
-  const isHi = language === 'hi';
+  // Layer & Metric Display Controls
+  const [metricMode, setMetricMode] = useState<MapMetricMode>('aqi');
+  const [showAqiZone, setShowAqiZone] = useState<boolean>(true);
+  const [showStations, setShowStations] = useState<boolean>(true);
+  const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
+  const [fitTrigger, setFitTrigger] = useState<number>(0);
+
+  const hasValidCityCoords =
+    typeof latitude === 'number' &&
+    typeof longitude === 'number' &&
+    isPlottableCoordinate(latitude, longitude);
+
+  const validStations = useMemo(
+    () => stations.filter((s) => isPlottableCoordinate(s.latitude, s.longitude)),
+    [stations]
+  );
+
+  const heatmapPoints = useMemo(() => {
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !isPlottableCoordinate(latitude, longitude)
+    ) {
+      return [];
+    }
+    return getHeatmapEligiblePoints(
+      latitude,
+      longitude,
+      metricMode,
+      aqi,
+      pm25,
+      pm10,
+      validStations
+    );
+  }, [latitude, longitude, metricMode, aqi, pm25, pm10, validStations]);
 
   const handleSelectAvatar = (pref: MapAvatarPreference) => {
     setAvatarPreference(pref);
@@ -76,10 +120,23 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const uLat = pos.coords.latitude;
+        const uLon = pos.coords.longitude;
+        if (!isPlottableCoordinate(uLat, uLon)) {
+          setGeoConsentGranted(false);
+          setUserLocation(null);
+          setIsLocating(false);
+          setGeoError(
+            isHi
+              ? 'ब्राउज़र से अमान्य GPS निर्देशांक प्राप्त हुए।'
+              : 'Received invalid GPS coordinates from browser geolocation.'
+          );
+          return;
+        }
         setGeoConsentGranted(true);
         setUserLocation({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
+          latitude: uLat,
+          longitude: uLon,
           accuracy_m: pos.coords.accuracy,
           timestamp: new Date().toISOString(),
         });
@@ -106,16 +163,8 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
     setGeoError(null);
   };
 
-  const validStations = stations.filter(
-    (s) =>
-      typeof s.latitude === 'number' &&
-      typeof s.longitude === 'number' &&
-      Number.isFinite(s.latitude) &&
-      Number.isFinite(s.longitude)
-  );
-
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-testid="live-map-view">
       {/* Controls Bar: Geolocation Consent & Explicit Avatar Selection */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-secondary border border-token rounded-2xl p-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
@@ -151,6 +200,18 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
               <span>{isHi ? 'स्थान हटाएं' : 'Clear'}</span>
             </button>
           )}
+
+          {hasValidCityCoords && (
+            <button
+              type="button"
+              onClick={() => setFitTrigger((c) => c + 1)}
+              className="ui-btn-secondary text-xs px-2.5 py-1.5 rounded-xl"
+              title={isHi ? 'सभी पिन स्क्रीन में फिट करें' : 'Fit map to all active pins'}
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-brand" />
+              <span>{isHi ? 'व्यू रीसेट करें' : 'Fit Bounds'}</span>
+            </button>
+          )}
         </div>
 
         {/* Explicit Neutral / Male / Female Avatar Preference (Never inferred from name) */}
@@ -177,6 +238,95 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
         </div>
       </div>
 
+      {/* Layer Controls & Metric Mode */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-surface-secondary border border-token rounded-2xl px-3 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-ink-secondary font-semibold flex items-center gap-1 mr-1">
+            <Layers className="w-3.5 h-3.5 text-brand" />
+            {isHi ? 'मैप लेयर्स:' : 'Layers:'}
+          </span>
+          <button
+            type="button"
+            aria-pressed={showAqiZone}
+            onClick={() => setShowAqiZone((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
+              showAqiZone
+                ? 'bg-brand text-brand-fg border-transparent'
+                : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
+            }`}
+          >
+            {isHi ? 'AQI क्षेत्र' : 'AQI Zone'}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showStations}
+            onClick={() => setShowStations((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
+              showStations
+                ? 'bg-brand text-brand-fg border-transparent'
+                : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
+            }`}
+          >
+            {isHi ? `स्टेशन (${validStations.length})` : `Stations (${validStations.length})`}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showHeatmap}
+            onClick={() => setShowHeatmap((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
+              showHeatmap
+                ? 'bg-brand text-brand-fg border-transparent'
+                : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
+            }`}
+          >
+            {isHi ? 'हीटमैप' : 'Heatmap'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-ink-secondary font-semibold mr-1">
+            {isHi ? 'प्रदर्शित मान:' : 'Metric:'}
+          </span>
+          {(
+            [
+              { key: 'aqi', label: 'AQI' },
+              { key: 'pm25', label: 'PM2.5' },
+              { key: 'pm10', label: 'PM10' },
+            ] as Array<{ key: MapMetricMode; label: string }>
+          ).map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              aria-pressed={metricMode === m.key}
+              onClick={() => setMetricMode(m.key)}
+              className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
+                metricMode === m.key
+                  ? 'bg-brand text-brand-fg border-transparent'
+                  : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Honest Sparse Heatmap Disclosure */}
+      {showHeatmap && heatmapPoints.length < 3 && (
+        <div
+          role="status"
+          data-testid="heatmap-insufficient-notice"
+          className="ui-badge-warn rounded-xl px-3 py-2 text-xs flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            {isHi
+              ? `हीटमैप अक्षम: स्थानिक घनत्व अपर्याप्त है (न्यूनतम 3 वैध माप बिंदुओं की आवश्यकता है; उपलब्ध: ${heatmapPoints.length})। नकली बिंदु नहीं बनाए जाते।`
+              : `Heatmap suppressed: spatial density is insufficient for ${metricMode.toUpperCase()} interpolation (requires >= 3 valid measured/modelled points; available: ${heatmapPoints.length}). Synthetic grid points are never fabricated.`}
+          </span>
+        </div>
+      )}
+
       {geoError && (
         <div role="alert" className="ui-badge-warn rounded-xl px-3 py-2 text-xs flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -184,78 +334,134 @@ const LiveMapInner: React.FC<LiveMapViewProps> = ({
         </div>
       )}
 
-      {/* Map Viewport States: Loading, Missing Key / Auth / Error, or Live Google Map */}
-      {status === 'loading' && (
-        <div className="w-full h-[360px] rounded-2xl border border-token bg-surface-secondary flex flex-col items-center justify-center gap-2 text-ink-secondary text-xs">
-          <Loader2 className="w-6 h-6 animate-spin text-brand" />
-          <span>Loading Google Maps JavaScript API...</span>
-        </div>
-      )}
-
-      {(status === 'missing_key' || status === 'auth_error' || status === 'load_error') && (
-        <div className="w-full rounded-2xl border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] p-5 space-y-3 text-xs text-ink">
+      {/* Map Viewport: Honest Unavailable Coordinates Guard vs OpenStreetMap + Leaflet */}
+      {typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !isPlottableCoordinate(latitude, longitude) ? (
+        <div
+          role="status"
+          data-testid="map-unavailable-coords"
+          className="w-full rounded-2xl border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] p-5 space-y-2 text-xs text-ink"
+        >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-5 h-5 text-[var(--status-warn-fg)] shrink-0 mt-0.5" />
+            <MapPin className="w-5 h-5 text-[var(--status-warn-fg)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="font-bold text-[var(--status-warn-fg)]">
-                {status === 'missing_key'
-                  ? 'Google Maps API Key Not Configured'
-                  : 'Google Maps Unavailable / Configuration Error'}
+                {isHi
+                  ? `${cityName} के लिए मान्य भौगोलिक निर्देशांक उपलब्ध नहीं हैं`
+                  : `Valid Geographic Coordinates Unavailable for ${cityName}`}
               </p>
-              <p className="text-ink leading-relaxed">{errorMessage}</p>
-              <p className="text-xs text-ink-secondary">
-                Required setup: enable <strong>Maps JavaScript API</strong> + Cloud Billing in Google Cloud Console, restrict by HTTP referrer, and set <code className="px-1 py-0.5 bg-surface border border-token rounded">VITE_GOOGLE_MAPS_API_KEY</code> (plus optional <code className="px-1 py-0.5 bg-surface border border-token rounded">VITE_GOOGLE_MAPS_MAP_ID</code>) in <code className="px-1 py-0.5 bg-surface border border-token rounded">frontend/.env</code>.
+              <p className="text-ink-secondary leading-relaxed">
+                {isHi
+                  ? 'अमान्य या अनुपस्थित निर्देशांकों के लिए नकली मैप केंद्र (0, 0) नहीं दिखाया जाता। कृपया एक मान्य भारतीय शहर चुनें या सहमति-आधारित GPS स्थान का उपयोग करें।'
+                  : 'PRANVYRA never plots fallback (0, 0) coordinates or fabricated map pins when location resolution fails. Please select a valid Indian city or use consented GPS location.'}
               </p>
             </div>
           </div>
-
-          <div className="bg-surface border border-token rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-brand shrink-0" />
-              Target Coordinates: <strong className="text-ink">{cityName}</strong> ({latitude.toFixed(4)}°N, {longitude.toFixed(4)}°E)
-            </span>
-            <span>Verified Station Coordinates Ready: {validStations.length}</span>
-          </div>
         </div>
-      )}
-
-      {status === 'ready' && (
-        <GoogleAirQualityMap
+      ) : (
+        <LeafletAirQualityMap
           latitude={latitude}
           longitude={longitude}
           cityName={cityName}
           aqi={aqi}
           category={category}
           stations={stations}
+          language={language}
           source={source}
           timestamp={timestamp}
           observationType={observationType}
           freshnessStatus={freshnessStatus}
+          pm25={pm25}
+          pm10={pm10}
           userLocation={userLocation}
           avatarPreference={avatarPreference}
+          showAqiZone={showAqiZone}
+          showStations={showStations}
+          showHeatmap={showHeatmap}
+          metricMode={metricMode}
+          fitTrigger={fitTrigger}
         />
       )}
 
-      {/* Map Data Provenance & Marker Mode Footer */}
+      {/* 6-Tier CPCB AQI Color & Marker Type Legend */}
+      <div
+        data-testid="map-legend"
+        className="bg-surface-secondary border border-token rounded-2xl p-3 space-y-2 text-[11px] text-ink-secondary"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="font-bold text-ink">
+            {isHi ? 'CPCB NAQI स्तर:' : 'CPCB NAQI Scale:'}
+          </span>
+          {CPCB_AQI_TIERS.map((tier) => (
+            <span key={tier.label} className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                style={{ backgroundColor: tier.color }}
+              />
+              <span>
+                {isHi ? tier.labelHi : tier.label} ({tier.range})
+              </span>
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+              style={{ backgroundColor: UNAVAILABLE_AQI_COLOR }}
+            />
+            <span>{isHi ? 'अनुपलब्ध' : 'Unavailable'}</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1.5 border-t border-token">
+          <span className="font-bold text-ink">
+            {isHi ? 'मार्कर प्रकार:' : 'Markers:'}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="px-1.5 py-0.5 rounded-full bg-[#10B981] text-white font-bold text-[9px]">
+              LIVE
+            </span>
+            <span>{isHi ? 'मापा गया स्टेशन' : 'Measured Station'}</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="px-1.5 py-0.5 rounded-full bg-[#0EA5E9] text-white font-bold text-[9px]">
+              MODELLED
+            </span>
+            <span>{isHi ? 'वायुमंडलीय मॉडल (Open-Meteo)' : 'Atmospheric Model (Open-Meteo)'}</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="px-1.5 py-0.5 rounded-full bg-[#D97706] text-white font-bold text-[9px]">
+              REFERENCE
+            </span>
+            <span>{isHi ? 'पंजीकृत स्टेशन संदर्भ' : 'CAAQMS Coordinate Registry'}</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] border border-white inline-block" />
+            <span>{isHi ? 'आपका स्थान (सहमति)' : 'Your Location (Consent)'}</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Map Data Provenance Footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary px-1">
         <span className="flex items-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-brand shrink-0" />
           <span>
-            Station pins ({validStations.length}): Coordinate reference & source freshness shown in InfoWindows ({mapId ? 'AdvancedMarkerElement' : 'Standard Marker'}).
+            {isHi
+              ? `OpenStreetMap + Leaflet • सत्यापित स्टेशन पिन (${validStations.length}): स्रोत व ताजगी पॉपअप में देखें।`
+              : `OpenStreetMap + Leaflet • Verified station pins (${validStations.length}): coordinate provenance & freshness shown in popups.`}
           </span>
         </span>
         {stations.length === 0 && (
-          <span className="text-[var(--status-warn-fg)] font-medium">No nearby CAAQMS reference stations registered within 50 km.</span>
+          <span className="text-[var(--status-warn-fg)] font-medium">
+            {isHi
+              ? '50 किमी के दायरे में कोई पंजीकृत CAAQMS संदर्भ स्टेशन नहीं मिला।'
+              : 'No nearby CAAQMS reference stations registered within 50 km.'}
+          </span>
         )}
       </div>
     </div>
-  );
-};
-
-export const LiveMapView: React.FC<LiveMapViewProps> = (props) => {
-  return (
-    <GoogleMapProvider>
-      <LiveMapInner {...props} />
-    </GoogleMapProvider>
   );
 };

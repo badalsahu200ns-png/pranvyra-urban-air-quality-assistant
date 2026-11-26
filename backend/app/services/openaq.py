@@ -77,6 +77,27 @@ STATIONS_DATABASE = {
 MAX_STATION_MATCH_RADIUS_KM = 50.0
 
 
+def _format_station_record(station: Dict[str, Any], distance_km: float) -> Optional[Dict[str, Any]]:
+    """Formats and coordinate-validates a reference station record."""
+    st_lat = station.get("lat")
+    st_lon = station.get("lon")
+    valid, _ = validate_coordinates(st_lat, st_lon)
+    if not valid:
+        return None
+    return {
+        "id": station["id"],
+        "name": station["name"],
+        "city": station["city"],
+        "state": station["state"],
+        "latitude": float(st_lat),
+        "longitude": float(st_lon),
+        "distance_km": round(float(distance_km), 2),
+        "last_updated": "Static Registry Metadata (Live CPCB/OpenAQ feed not connected)",
+        "source": "CPCB / SPCB Station Reference Directory",
+        "provenance": "REFERENCE_REGISTRY",
+    }
+
+
 def haversine_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Calculates spherical distance between two geographic coordinates in kilometers."""
     r = 6371.0
@@ -85,6 +106,38 @@ def haversine_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) ->
     a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return round(r * c, 2)
+
+
+def find_stations_within_radius(
+    lat: float,
+    lon: float,
+    max_radius_km: float = MAX_STATION_MATCH_RADIUS_KM,
+    limit: int = 5,
+) -> List[Dict[str, Any]]:
+    """
+    Returns registered Indian CAAQMS reference stations within max_radius_km,
+    sorted by distance. Never fabricates stations or pollutant measurements.
+    """
+    valid, _ = validate_coordinates(lat, lon)
+    if not valid:
+        return []
+
+    matches: List[Dict[str, Any]] = []
+    for stations in STATIONS_DATABASE.values():
+        for st in stations:
+            st_lat = st.get("lat")
+            st_lon = st.get("lon")
+            st_valid, _ = validate_coordinates(st_lat, st_lon)
+            if not st_valid:
+                continue
+            d = haversine_distance_km(lat, lon, float(st_lat), float(st_lon))  # type: ignore[arg-type]
+            if d <= max_radius_km:
+                formatted = _format_station_record(st, d)
+                if formatted is not None:
+                    matches.append(formatted)
+
+    matches.sort(key=lambda x: x["distance_km"])
+    return matches[: max(1, limit)]
 
 
 def find_nearest_station_by_coords(
@@ -96,38 +149,8 @@ def find_nearest_station_by_coords(
     Finds the closest known Indian CAAQMS reference station within max_radius_km.
     Returns None if coordinates are invalid or no registered station is within range.
     """
-    valid, _ = validate_coordinates(lat, lon)
-    if not valid:
-        return None
-
-    best_station: Optional[Dict[str, Any]] = None
-    min_st_dist = float("inf")
-
-    for stations in STATIONS_DATABASE.values():
-        for st in stations:
-            st_lat = st.get("lat")
-            st_lon = st.get("lon")
-            if st_lat is None or st_lon is None:
-                continue
-            d = haversine_distance_km(lat, lon, st_lat, st_lon)
-            if d < min_st_dist:
-                min_st_dist = d
-                best_station = {
-                    "id": st["id"],
-                    "name": st["name"],
-                    "city": st["city"],
-                    "state": st["state"],
-                    "latitude": st_lat,
-                    "longitude": st_lon,
-                    "distance_km": d,
-                    "last_updated": "Static Registry Metadata (Live CPCB/OpenAQ feed not connected)",
-                    "source": "CPCB / SPCB Station Reference Directory",
-                    "provenance": "REFERENCE_REGISTRY",
-                }
-
-    if best_station and best_station["distance_km"] <= max_radius_km:
-        return best_station
-    return None
+    matches = find_stations_within_radius(lat, lon, max_radius_km=max_radius_km, limit=1)
+    return matches[0] if matches else None
 
 
 def get_nearby_stations(
@@ -151,23 +174,13 @@ def get_nearby_stations(
             dist = s["distance_km"]
             if has_valid_coords and st_lat is not None and st_lon is not None:
                 dist = haversine_distance_km(lat, lon, st_lat, st_lon)  # type: ignore[arg-type]
-            results.append({
-                "id": s["id"],
-                "name": s["name"],
-                "city": s["city"],
-                "state": s["state"],
-                "latitude": st_lat,
-                "longitude": st_lon,
-                "distance_km": dist,
-                "last_updated": "Static Registry Metadata (Live CPCB/OpenAQ feed not connected)",
-                "source": "CPCB / SPCB Station Reference Directory",
-                "provenance": "REFERENCE_REGISTRY",
-            })
+            formatted = _format_station_record(s, dist)
+            if formatted is not None:
+                results.append(formatted)
         results.sort(key=lambda x: x["distance_km"])
         return results
 
     if has_valid_coords:
-        nearest = find_nearest_station_by_coords(lat, lon)  # type: ignore[arg-type]
-        return [nearest] if nearest else []
+        return find_stations_within_radius(lat, lon, max_radius_km=MAX_STATION_MATCH_RADIUS_KM, limit=5)  # type: ignore[arg-type]
 
     return []

@@ -35,7 +35,7 @@ import {
   SimulationResponse,
   Language
 } from '../../types';
-import { fetchAirQualityForecast, runScenarioSimulation } from '../../services/api';
+import { fetchAirQualityForecast, isValidCoordinatePair, runScenarioSimulation } from '../../services/api';
 import { translations } from '../../i18n/translations';
 
 interface AirIntelligenceProps {
@@ -80,18 +80,18 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
   const [simResult, setSimResult] = useState<SimulationResponse | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  // Fetch forecast when city changes
+  // Fetch forecast when city changes (strictly guard against missing / Null Island coords)
   useEffect(() => {
-    if (
-      currentData &&
-      Number.isFinite(currentData.location.latitude) &&
-      Number.isFinite(currentData.location.longitude)
-    ) {
+    const lat = currentData?.location?.latitude;
+    const lon = currentData?.location?.longitude;
+    if (currentData && isValidCoordinatePair(lat, lon)) {
       fetchAirQualityForecast(
-        currentData.location.latitude,
-        currentData.location.longitude,
+        lat,
+        lon,
         currentData.location.name
       ).then(setForecast).catch(console.warn);
+    } else {
+      setForecast(null);
     }
   }, [currentData?.location.name, currentData?.location.latitude, currentData?.location.longitude]);
 
@@ -220,10 +220,14 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
 
             <div className="flex flex-wrap items-baseline gap-4">
               <span className="text-5xl sm:text-7xl font-black text-ink font-['Plus_Jakarta_Sans',sans-serif] tabular-nums">
-                {currentData?.aqi !== null ? currentData?.aqi : '--'}
+                {currentData?.aqi != null ? currentData.aqi : '--'}
               </span>
               <div className="space-y-1">
-                <AqiBadge aqi={currentData?.aqi || null} category={currentData?.category || 'Moderate'} size="lg" />
+                <AqiBadge
+                  aqi={currentData?.aqi ?? null}
+                  category={currentData?.category || (language === 'hi' ? 'डेटा अनुपलब्ध' : 'Data Unavailable')}
+                  size="lg"
+                />
                 <p className="text-xs text-ink-secondary font-medium">
                   {language === 'hi' ? currentData?.advisory_hi : currentData?.advisory_en}
                 </p>
@@ -424,8 +428,21 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
                   />
                   <Bar dataKey="avg_aqi" name="Avg AQI" radius={[6, 6, 0, 0]}>
                     {forecast.daily_projections.map((entry, index) => {
-                      const avgAqi = entry.avg_aqi ?? 0;
-                      const color = avgAqi > 200 ? '#F97316' : avgAqi > 100 ? '#F59E0B' : '#10B981';
+                      const avgAqi = entry.avg_aqi;
+                      const color =
+                        avgAqi == null
+                          ? '#9CA3AF'
+                          : avgAqi <= 50
+                          ? '#10B981'
+                          : avgAqi <= 100
+                          ? '#84CC16'
+                          : avgAqi <= 200
+                          ? '#F59E0B'
+                          : avgAqi <= 300
+                          ? '#F97316'
+                          : avgAqi <= 400
+                          ? '#EF4444'
+                          : '#7F1D1D';
                       return <Cell key={`cell-${index}`} fill={color} />;
                     })}
                   </Bar>
@@ -440,31 +457,36 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
       )}
 
       {/* Interactive Environmental Ground Map & Monitoring Stations */}
-      <div className="ui-card p-5 space-y-4">
+      <div className="ui-card rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-ink flex items-center gap-2">
             <MapPin className="w-4 h-4 text-brand shrink-0" />
             {language === 'hi' ? 'इंटरैक्टिव ग्राउंड मैप एवं स्टेशन' : 'Interactive Ground Map & CAAQMS Stations'}
           </h4>
           <span className="text-xs text-ink-secondary font-mono">
-            {currentData?.location.name} [{currentData?.location.latitude.toFixed(2)}°N, {currentData?.location.longitude.toFixed(2)}°E]
+            {currentData?.location.name}{' '}
+            {isValidCoordinatePair(currentData?.location.latitude, currentData?.location.longitude)
+              ? `[${Math.abs(currentData?.location.latitude as number).toFixed(2)}°${(currentData?.location.latitude as number) >= 0 ? 'N' : 'S'}, ${Math.abs(currentData?.location.longitude as number).toFixed(2)}°${(currentData?.location.longitude as number) >= 0 ? 'E' : 'W'}]`
+              : `(${t.map.coordsUnavailable})`}
           </span>
         </div>
 
         {/* Map */}
         {currentData && (
           <AirQualityMap
-            latitude={currentData.location.latitude}
-            longitude={currentData.location.longitude}
+            latitude={currentData.location.latitude ?? null}
+            longitude={currentData.location.longitude ?? null}
             cityName={currentData.location.name}
             aqi={currentData.aqi}
             category={currentData.category}
             stations={currentData.nearby_stations}
             language={language}
             source={currentData.source}
-            timestamp={currentData.timestamp}
+            timestamp={currentData.last_updated ?? currentData.observation_timestamp ?? currentData.timestamp}
             observationType={currentData.observation_type}
             freshnessStatus={currentData.freshness_status}
+            pm25={currentData.pollutants?.pm25 ?? null}
+            pm10={currentData.pollutants?.pm10 ?? null}
           />
         )}
 

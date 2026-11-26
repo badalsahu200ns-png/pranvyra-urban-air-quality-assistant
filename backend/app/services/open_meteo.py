@@ -8,8 +8,10 @@ Scientific Integrity Rules:
 - Clearly classify data as modelled, forecast, or unavailable.
 """
 import logging
+import threading
+import time
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 import requests
 
 from app.services.cpcb_aqi import compute_indian_naqi, get_aqi_category_bilingual
@@ -24,6 +26,43 @@ from app.services.provenance import (
 )
 
 logger = logging.getLogger(__name__)
+
+_GEO_CACHE_TTL_SECONDS = 1800.0
+_GEO_CACHE_MAX_ENTRIES = 512
+_GEO_CACHE_LOCK = threading.Lock()
+_GEOCODE_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_SEARCH_CACHE: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
+_REVERSE_GEOCODE_CACHE: Dict[Tuple[float, float], Tuple[float, Dict[str, Any]]] = {}
+
+_NOMINATIM_LOCK = threading.Lock()
+_LAST_NOMINATIM_CALL_MONOTONIC = 0.0
+_NOMINATIM_MIN_INTERVAL_SECONDS = 1.0
+
+
+def _cache_get(cache: Dict[Any, Tuple[float, Any]], key: Any) -> Optional[Any]:
+    now = time.monotonic()
+    with _GEO_CACHE_LOCK:
+        entry = cache.get(key)
+        if entry is None:
+            return None
+        ts, payload = entry
+        if now - ts >= _GEO_CACHE_TTL_SECONDS:
+            cache.pop(key, None)
+            return None
+        return payload
+
+
+def _cache_set(cache: Dict[Any, Tuple[float, Any]], key: Any, value: Any) -> None:
+    now = time.monotonic()
+    with _GEO_CACHE_LOCK:
+        if len(cache) >= _GEO_CACHE_MAX_ENTRIES:
+            expired = [k for k, (ts, _) in cache.items() if now - ts >= _GEO_CACHE_TTL_SECONDS]
+            for k in expired:
+                cache.pop(k, None)
+            if len(cache) >= _GEO_CACHE_MAX_ENTRIES:
+                oldest_key = min(cache, key=lambda k: cache[k][0])
+                cache.pop(oldest_key, None)
+        cache[key] = (now, value)
 
 
 class LocationResolutionError(ValueError):
@@ -65,6 +104,10 @@ def geocode_indian_city(city_query: str) -> Dict[str, Any]:
     if cleaned in INDIAN_CITIES_REGISTRY:
         return dict(INDIAN_CITIES_REGISTRY[cleaned])
 
+    cached = _cache_get(_GEOCODE_CACHE, cleaned)
+    if cached is not None:
+        return dict(cached)
+
     try:
         resp = requests.get(
             "https://geocoding-api.open-meteo.com/v1/search",
@@ -87,12 +130,14 @@ def geocode_indian_city(city_query: str) -> Dict[str, Any]:
         valid, err = validate_coordinates(lat, lon)
         if not valid:
             raise LocationResolutionError(err or "Geocoding returned invalid coordinates.")
-        return {
+        resolved = {
             "name": r.get("name", city_query.strip()),
             "state": r.get("admin1", "India"),
             "lat": float(lat),
             "lon": float(lon),
         }
+        _cache_set(_GEOCODE_CACHE, cleaned, resolved)
+        return dict(resolved)
     except LocationResolutionError:
         raise
     except requests.RequestException as exc:
@@ -105,6 +150,205 @@ def geocode_indian_city(city_query: str) -> Dict[str, Any]:
         raise LocationResolutionError(
             f"Unable to resolve location '{city_query.strip()}'."
         ) from exc
+
+
+def search_indian_cities(query: str, count: int = 5) -> Dict[str, Any]:
+    """
+    Searches Indian cities/localities using local registry + Open-Meteo Geocoding API
+    with TTL caching and graceful degradation when upstream is unavailable.
+    """
+    cleaned = (query or "").strip()
+    if not cleaned:
+        raise ValueError("Search query cannot be empty.")
+
+    limit = max(1, min(10, int(count)))
+    cache_key = (cleaned.lower(), limit)
+    cached = _cache_get(_SEARCH_CACHE, cache_key)
+    if cached is not None:
+        return {**cached, "results": [dict(r) for r in cached["results"]]}
+
+    q_lower = cleaned.lower()
+    combined: List[Dict[str, Any]] = []
+    seen: set[Tuple[str, str, float, float]] = set()
+
+    def _add_candidate(item: Dict[str, Any]) -> None:
+        lat = item.get("latitude")
+        lon = item.get("longitude")
+        ok, _ = validate_coordinates(lat, lon)
+        if not ok:
+            return
+        name = str(item.get("name") or "").strip()
+        state = str(item.get("state") or "India").strip()
+        if not name:
+            return
+        dedupe_key = (name.lower(), state.lower(), round(float(lat), 2), round(float(lon), 2))
+        if dedupe_key in seen:
+            return
+        seen.add(dedupe_key)
+        combined.append({
+            "name": name,
+            "state": state,
+            "country": str(item.get("country") or "India"),
+            "latitude": float(lat),
+            "longitude": float(lon),
+            "source": str(item.get("source") or "Open-Meteo Geocoding API"),
+        })
+
+    for key, entry in INDIAN_CITIES_REGISTRY.items():
+        if q_lower in key or q_lower in entry["name"].lower() or q_lower in entry["state"].lower():
+            _add_candidate({
+                "name": entry["name"],
+                "state": entry["state"],
+                "country": "India",
+                "latitude": entry["lat"],
+                "longitude": entry["lon"],
+                "source": "PRANVYRA Indian Cities Registry",
+            })
+
+    try:
+        resp = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": cleaned, "count": limit, "language": "en", "format": "json", "country_code": "IN"},
+            timeout=3.0,
+        )
+        if resp.status_code != 200:
+            err_msg = f"Open-Meteo Geocoding returned HTTP {resp.status_code}."
+            return {
+                "query": cleaned,
+                "status": "partial" if combined else "unavailable",
+                "results": combined[:limit],
+                "provider": "Open-Meteo Geocoding API",
+                "error_detail": err_msg,
+            }
+        data = resp.json()
+        for r in data.get("results") or []:
+            _add_candidate({
+                "name": r.get("name"),
+                "state": r.get("admin1") or "India",
+                "country": r.get("country") or "India",
+                "latitude": r.get("latitude"),
+                "longitude": r.get("longitude"),
+                "source": "Open-Meteo Geocoding API",
+            })
+        payload = {
+            "query": cleaned,
+            "status": "ok",
+            "results": combined[:limit],
+            "provider": "Open-Meteo Geocoding API",
+            "error_detail": None,
+        }
+        _cache_set(_SEARCH_CACHE, cache_key, payload)
+        return {**payload, "results": [dict(r) for r in payload["results"]]}
+    except requests.Timeout:
+        err_msg = "Open-Meteo Geocoding API request timed out."
+        logger.warning("%s (query=%s)", err_msg, cleaned)
+    except requests.RequestException as exc:
+        err_msg = "Open-Meteo Geocoding API unreachable."
+        logger.warning("%s (query=%s): %s", err_msg, cleaned, exc)
+    except Exception as exc:
+        err_msg = "Unexpected error parsing Open-Meteo Geocoding response."
+        logger.warning("%s (query=%s): %s", err_msg, cleaned, exc)
+
+    return {
+        "query": cleaned,
+        "status": "partial" if combined else "unavailable",
+        "results": combined[:limit],
+        "provider": "Open-Meteo Geocoding API",
+        "error_detail": err_msg,
+    }
+
+
+def reverse_geocode_coordinates(lat: float, lon: float) -> Dict[str, Any]:
+    """
+    Reverse-geocodes WGS84 coordinates using OpenStreetMap Nominatim with
+    in-memory TTL caching and 1 req/s rate-limit protection.
+    Never fabricates a city name when unavailable.
+    """
+    global _LAST_NOMINATIM_CALL_MONOTONIC
+
+    valid, err = validate_coordinates(lat, lon)
+    if not valid:
+        raise ValueError(err or "Invalid coordinates.")
+
+    f_lat = float(lat)
+    f_lon = float(lon)
+    cache_key = (round(f_lat, 4), round(f_lon, 4))
+    cached = _cache_get(_REVERSE_GEOCODE_CACHE, cache_key)
+    if cached is not None:
+        return dict(cached)
+
+    with _NOMINATIM_LOCK:
+        now_m = time.monotonic()
+        if _LAST_NOMINATIM_CALL_MONOTONIC > 0.0 and (now_m - _LAST_NOMINATIM_CALL_MONOTONIC) < _NOMINATIM_MIN_INTERVAL_SECONDS:
+            return {
+                "resolved": False,
+                "name": None,
+                "state": "India",
+                "country": "India",
+                "source": "OpenStreetMap Nominatim (Rate-limit guard)",
+            }
+        _LAST_NOMINATIM_CALL_MONOTONIC = now_m
+
+    try:
+        resp = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={"lat": f_lat, "lon": f_lon, "format": "jsonv2", "zoom": 12, "addressdetails": 1},
+            headers={"User-Agent": "PRANVYRA-Urban-AQ/1.0", "Accept-Language": "en"},
+            timeout=3.0,
+        )
+        if resp.status_code != 200:
+            return {
+                "resolved": False,
+                "name": None,
+                "state": "India",
+                "country": "India",
+                "source": f"OpenStreetMap Nominatim (HTTP {resp.status_code})",
+            }
+        data = resp.json() or {}
+        address = data.get("address") or {}
+        name = (
+            address.get("city")
+            or address.get("town")
+            or address.get("village")
+            or address.get("municipality")
+            or address.get("suburb")
+            or address.get("city_district")
+            or address.get("county")
+            or address.get("state_district")
+            or data.get("name")
+            or address.get("state")
+        )
+        if not name or not str(name).strip():
+            return {
+                "resolved": False,
+                "name": None,
+                "state": "India",
+                "country": "India",
+                "source": "OpenStreetMap Nominatim (No locality match)",
+            }
+        resolved = {
+            "resolved": True,
+            "name": str(name).strip(),
+            "state": str(address.get("state") or address.get("state_district") or "India").strip(),
+            "country": str(address.get("country") or "India").strip(),
+            "source": "OpenStreetMap Nominatim",
+        }
+        _cache_set(_REVERSE_GEOCODE_CACHE, cache_key, resolved)
+        return dict(resolved)
+    except requests.Timeout:
+        logger.warning("Nominatim reverse geocoding timed out for (%s, %s)", f_lat, f_lon)
+    except requests.RequestException as exc:
+        logger.warning("Nominatim reverse geocoding failed for (%s, %s): %s", f_lat, f_lon, exc)
+    except Exception as exc:
+        logger.warning("Unexpected Nominatim reverse geocoding error for (%s, %s): %s", f_lat, f_lon, exc)
+
+    return {
+        "resolved": False,
+        "name": None,
+        "state": "India",
+        "country": "India",
+        "source": "OpenStreetMap Nominatim (Unavailable)",
+    }
 
 
 def fetch_live_air_quality_data(lat: float, lon: float, city_name: str) -> Dict[str, Any]:
