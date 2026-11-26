@@ -54,20 +54,20 @@ export const FirstUseNamePrompt: React.FC<FirstUseNamePromptProps> = ({
   };
 
   return (
-    <div className="bg-gradient-to-r from-emerald-950/60 via-[#0F1E36] to-slate-900 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-lg animate-fadeIn">
+    <div className="ui-card rounded-2xl p-4 sm:p-5 shadow-sm animate-fadeIn">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0 mt-0.5">
+          <div className="p-2 rounded-xl ui-badge-good shrink-0 mt-0.5">
             <Sparkles className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <h3 className="text-sm font-bold text-ink flex flex-wrap items-center gap-2">
               <span>{t.greetings.promptTitle}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span className="text-[10px] px-2 py-0.5 rounded-full ui-badge-good font-semibold">
                 Optional
               </span>
             </h3>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-ink-secondary">
               {t.greetings.promptSubtitle}
             </p>
           </div>
@@ -75,7 +75,11 @@ export const FirstUseNamePrompt: React.FC<FirstUseNamePromptProps> = ({
 
         <form onSubmit={handleSave} className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
           <div className="relative">
+            <label htmlFor="first-use-name" className="sr-only">
+              {t.greetings.namePlaceholder}
+            </label>
             <input
+              id="first-use-name"
               type="text"
               value={inputName}
               onChange={(e) => {
@@ -84,13 +88,13 @@ export const FirstUseNamePrompt: React.FC<FirstUseNamePromptProps> = ({
               }}
               placeholder={t.greetings.namePlaceholder}
               maxLength={30}
-              className="bg-slate-900/90 border border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none w-44 transition"
+              className="ui-input px-3.5 py-1.5 text-xs w-44 transition"
             />
           </div>
 
           <button
             type="submit"
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition shadow-md flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-xl ui-btn-primary text-xs transition shadow-sm flex items-center gap-1"
           >
             <Check className="w-3.5 h-3.5" />
             <span>{t.greetings.saveName}</span>
@@ -99,7 +103,7 @@ export const FirstUseNamePrompt: React.FC<FirstUseNamePromptProps> = ({
           <button
             type="button"
             onClick={handleSkip}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs font-medium transition"
+            className="px-3 py-1.5 rounded-xl ui-btn-secondary text-xs transition"
           >
             {t.greetings.skip}
           </button>
@@ -107,7 +111,7 @@ export const FirstUseNamePrompt: React.FC<FirstUseNamePromptProps> = ({
       </div>
 
       {errorMsg && (
-        <div className="text-[11px] text-rose-400 mt-2 pl-10 font-medium">
+        <div role="alert" className="text-xs ui-badge-danger rounded-lg px-3 py-1.5 mt-3 font-medium">
           {errorMsg}
         </div>
       )}

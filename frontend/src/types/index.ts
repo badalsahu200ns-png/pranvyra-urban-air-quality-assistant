@@ -1,5 +1,7 @@
 export type Language = 'en' | 'hi';
 
+export type MapAvatarPreference = 'neutral' | 'male' | 'female';
+
 export type NavTab = 
   | 'overview'
   | 'air-intelligence'
@@ -258,6 +260,8 @@ export interface CopilotChatResponse {
   confidence_and_limitations: string;
   sources: string[];
   tool_calls_executed: string[];
+  provider?: string;
+  is_ai_generated?: boolean;
 }
 
 export interface CommunityReport {

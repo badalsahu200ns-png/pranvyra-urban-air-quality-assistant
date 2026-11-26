@@ -51,6 +51,25 @@ export const App: React.FC = () => {
     loadCityAirQuality(currentCity);
   }, [currentCity]);
 
+  // Apply semantic theme tokens to document root
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let resolved: 'light' | 'dark' | 'nature' = 'dark';
+    if (themeConfig.mode === 'light') {
+      resolved = 'light';
+    } else if (themeConfig.mode === 'nature') {
+      resolved = 'nature';
+    } else if (themeConfig.mode === 'system') {
+      resolved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+        ? 'light'
+        : 'dark';
+    } else {
+      resolved = 'dark';
+    }
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.highContrast = themeConfig.highContrast ? 'true' : 'false';
+  }, [themeConfig.mode, themeConfig.highContrast]);
+
   const loadCityAirQuality = async (city: string) => {
     setIsLoading(true);
     try {
@@ -85,20 +104,11 @@ export const App: React.FC = () => {
   };
 
   const getThemeBaseClasses = (): string => {
-    switch (themeConfig.mode) {
-      case 'nature':
-        return 'bg-[#062017] text-emerald-50';
-      case 'light':
-        return 'bg-slate-900 text-slate-100'; // Keep dark base layout with crisp light contrast for readability
-      case 'system':
-      case 'dark':
-      default:
-        return 'bg-[#0B132B] text-slate-100';
-    }
+    return 'bg-app text-ink';
   };
 
   return (
-    <div className={`min-h-screen relative flex flex-col ${getThemeBaseClasses()} ${themeConfig.highContrast ? 'contrast-125' : ''} selection:bg-emerald-500 selection:text-white transition-colors duration-300`}>
+    <div className={`min-h-screen relative flex flex-col ${getThemeBaseClasses()} ${themeConfig.highContrast ? 'contrast-125' : ''} selection:bg-accent selection:text-accent-fg transition-colors duration-300`}>
       {/* User Custom Wallpaper Overlay */}
       {themeConfig.customBgDataUrl && (
         <div

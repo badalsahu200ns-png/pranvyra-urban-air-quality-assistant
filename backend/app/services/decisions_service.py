@@ -28,10 +28,10 @@ def _init_genai_client():
     if not GENAI_SDK_AVAILABLE:
         return None
     api_key = getattr(settings, "GEMINI_API_KEY", "") or getattr(settings, "gemini_api_key", "")
-    if not api_key:
+    if not api_key or len(api_key.strip()) <= 10:
         return None
     try:
-        return genai.Client(api_key=api_key)
+        return genai.Client(api_key=api_key.strip())
     except Exception as e:
         logger.warning(f"Failed to initialize genai.Client: {e}")
         return None
@@ -451,10 +451,78 @@ def evaluate_decision_request(
                 "overall_confidence": avg_conf,
                 "answers": answers,
                 "timestamp": now_iso,
-                "provenance": "Google Gemini Decisions API (gemini-decision-1) Native Upstream"
+                "provenance": "Google Gemini Decisions API (gemini-decision-1) Native Upstream",
+                "is_ai_generated": True,
             }
         except Exception as e:
             logger.warning(f"Upstream client.decisions.create call error: {e}. Falling back to structured decision engine.")
+
+    # 1b. Attempt official google-genai structured model evaluation when Decisions endpoint isn't exposed on SDK
+    if client is not None and hasattr(client, "models") and hasattr(client.models, "generate_content"):
+        # For evidence_completeness, enforce deterministic zero-PII gate regardless of LLM response
+        if use_case != "evidence_completeness":
+            configured_model = (getattr(settings, "GEMINI_MODEL", "gemini-3-flash-preview") or "gemini-3-flash-preview").strip()
+            candidate_models = list(
+                dict.fromkeys([
+                    configured_model,
+                    "gemini-3-flash-preview",
+                    "gemini-flash-latest",
+                    "gemini-3.1-flash-lite",
+                ])
+            )
+
+            structured_prompt = (
+                f"Classify PRANVYRA use_case='{use_case}'. Return ONLY valid JSON with key 'answers' (list of objects: "
+                f"{{'id': str, 'answer': str, 'confidence': float (0..1), 'reasoning': str}}).\n"
+                f"Input text: {(input_text or '')[:1500]}\n"
+                f"Input data keys: {list((input_data or {}).keys())}"
+            )
+            for model_name in candidate_models:
+                try:
+                    sdk_resp = client.models.generate_content(
+                        model=model_name,
+                        contents=structured_prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            temperature=0.1,
+                        ),
+                    )
+                    raw_text = getattr(sdk_resp, "text", "") or ""
+                    parsed = json.loads(raw_text)
+                    raw_answers = parsed.get("answers") or []
+                    if isinstance(raw_answers, list) and raw_answers:
+                        answers = []
+                        for item in raw_answers:
+                            conf = max(0.0, min(1.0, float(item.get("confidence", 0.0))))
+                            status = "CONFIDENT" if conf >= confidence_threshold else (
+                                "REVIEW_REQUIRED" if conf >= 0.50 else "UNKNOWN"
+                            )
+                            answers.append({
+                                "id": str(item.get("id", "decision_result")),
+                                "answer": str(item.get("answer", "")),
+                                "confidence": conf,
+                                "reasoning": str(item.get("reasoning", "Gemini structured classification")),
+                                "status": status,
+                            })
+                        avg_conf = round(sum(a["confidence"] for a in answers) / len(answers), 2)
+                        overall_status = "COMPLETED" if avg_conf >= confidence_threshold else "REVIEW_REQUIRED"
+                        return {
+                            "use_case": use_case,
+                            "model": model_name,
+                            "status": overall_status,
+                            "overall_confidence": avg_conf,
+                            "answers": answers,
+                            "timestamp": now_iso,
+                            "provenance": f"Google Gemini Structured Decision ({model_name} via google-genai SDK)",
+                            "is_ai_generated": True,
+                        }
+                except Exception as e:
+                    err_str = str(e)
+                    if any(code in err_str for code in ("404", "429", "503")) and model_name != candidate_models[-1]:
+                        logger.warning("google-genai model '%s' unavailable (%s); retrying fallback model.", model_name, err_str[:80])
+                        continue
+                    logger.warning(f"google-genai models.generate_content error: {e}. Falling back to deterministic classifier.")
+                    break
 
     # 2. Calibrated, deterministic structured decision engine
     text_content = input_text or ""
@@ -497,5 +565,6 @@ def evaluate_decision_request(
         "overall_confidence": res["overall_confidence"],
         "answers": res["answers"],
         "timestamp": now_iso,
-        "provenance": "PRANVYRA Deterministic Structured Classifier (Gemini Decisions SDK unavailable)"
+        "provenance": "PRANVYRA Deterministic Structured Classifier (Gemini unavailable)",
+        "is_ai_generated": False,
     }

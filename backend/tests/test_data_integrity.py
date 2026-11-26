@@ -9,6 +9,7 @@ category mapping, and CORS configuration.
 import math
 import os
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
@@ -19,11 +20,13 @@ from fastapi import HTTPException
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.api.air_quality import get_current_air_quality, get_air_quality_forecast
-from app.api.community import COMMUNITY_REPORTS_STORE, list_community_reports
+from app.api.community import list_community_reports, submit_community_report
 from app.api.weather import get_current_weather
 from app.config import settings
 from app.main import app
+from app.models.schemas import CommunityReportRequest
 from app.services.cpcb_aqi import compute_indian_naqi, get_aqi_category_bilingual
+from app.services.database import set_db_path_for_testing
 from app.services.gemini_service import ask_gemini_copilot
 from app.services.open_meteo import (
     LocationResolutionError,
@@ -49,6 +52,12 @@ class TestPhaseDDataIntegrity(unittest.TestCase):
 
     def setUp(self):
         WEATHER_CACHE.clear()
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        set_db_path_for_testing(os.path.join(self._tmp_dir.name, "test_integrity.db"))
+
+    def tearDown(self):
+        set_db_path_for_testing(None)
+        self._tmp_dir.cleanup()
 
     def test_invalid_location_raises_never_substitutes_bhubaneswar(self):
         """Unknown or offline cities must raise LocationResolutionError / 404, never return Bhubaneswar."""
@@ -70,22 +79,16 @@ class TestPhaseDDataIntegrity(unittest.TestCase):
 
     def test_wrong_city_fallback_prevented_for_community_and_aq(self):
         """Community filtering and AQ failures never silently swap another city's data."""
-        snapshot = list(COMMUNITY_REPORTS_STORE)
-        try:
-            COMMUNITY_REPORTS_STORE.clear()
-            COMMUNITY_REPORTS_STORE.append({
-                "report_id": "rep-test-1",
-                "city": "Bhubaneswar",
-                "locality": "Patia",
-                "hazard_type": "waste_burning",
-                "description": "Leaf fire near main road",
-                "status": "UNVERIFIED",
-                "timestamp": "2026-11-25T08:00:00Z",
-            })
-            self.assertEqual(list_community_reports(city="Jaipur"), [])
-            self.assertEqual(len(list_community_reports(city="Bhubaneswar")), 1)
-        finally:
-            COMMUNITY_REPORTS_STORE[:] = snapshot
+        submit_community_report(
+            CommunityReportRequest(
+                city="Bhubaneswar",
+                locality="Patia",
+                hazard_type="waste_burning",
+                description="Leaf fire near main road",
+            )
+        )
+        self.assertEqual(list_community_reports(city="Jaipur"), [])
+        self.assertEqual(len(list_community_reports(city="Bhubaneswar")), 1)
 
         with patch("app.services.open_meteo.requests.get", side_effect=requests.ConnectionError("offline")):
             resp = get_current_air_quality(city="Mumbai")

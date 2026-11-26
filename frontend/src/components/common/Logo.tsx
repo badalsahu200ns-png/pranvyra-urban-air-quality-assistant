@@ -72,17 +72,17 @@ export const Logo: React.FC<LogoProps> = ({ size = 'md', showTagline = true }) =
         </svg>
       </div>
 
-      <div className="flex flex-col">
+      <div className="flex flex-col min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="font-extrabold tracking-wider text-white text-xl sm:text-2xl font-['Plus_Jakarta_Sans',sans-serif]">
-            PRAN<span className="text-emerald-400">VYRA</span>
+          <span className="font-extrabold tracking-wider text-ink text-xl sm:text-2xl font-['Plus_Jakarta_Sans',sans-serif]">
+            PRAN<span className="text-brand">VYRA</span>
           </span>
-          <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-1.5 py-0.5 rounded border border-emerald-500/30 uppercase tracking-widest">
+          <span className="ui-badge-good text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-widest">
             IN
           </span>
         </div>
         {showTagline && (
-          <span className="text-[11px] text-slate-300 font-medium tracking-tight">
+          <span className="text-[11px] text-ink-secondary font-medium tracking-tight">
             Breathe Better. Live Smarter.
           </span>
         )}

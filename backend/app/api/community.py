@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 from fastapi import APIRouter
 from app.models.schemas import (
@@ -8,20 +8,22 @@ from app.models.schemas import (
     RwaAdvisoryRequest,
     RwaAdvisoryResponse
 )
+from app.services.database import insert_community_report, list_community_reports_by_city
 
 router = APIRouter(prefix="/api/community", tags=["Community Air Action"])
 
+# Deprecated direct-list alias preserved only for legacy module imports; source of truth is SQLite.
 COMMUNITY_REPORTS_STORE: List[dict] = []
 
 
 @router.post("/report", response_model=CommunityReportResponse)
 def submit_community_report(report: CommunityReportRequest):
     """
-    Submits citizen civic air report.
+    Submits citizen civic air report and stores it durably in SQLite.
     Strictly classified as UNVERIFIED to prevent misleading panic.
     """
     report_id = f"REP-{uuid.uuid4().hex[:6].upper()}"
-    ts = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     new_entry = {
         "report_id": report_id,
@@ -33,6 +35,7 @@ def submit_community_report(report: CommunityReportRequest):
         "timestamp": ts,
         "status": "UNVERIFIED",
     }
+    insert_community_report(new_entry)
     COMMUNITY_REPORTS_STORE.insert(0, new_entry)
 
     return CommunityReportResponse(
@@ -51,9 +54,8 @@ def submit_community_report(report: CommunityReportRequest):
 
 @router.get("/reports")
 def list_community_reports(city: str = "Bhubaneswar"):
-    """Lists citizen-submitted community reports strictly for the selected city."""
-    target = city.strip().lower()
-    return [r for r in COMMUNITY_REPORTS_STORE if r["city"].strip().lower() == target]
+    """Lists durable citizen-submitted community reports strictly for the selected city."""
+    return list_community_reports_by_city(city)
 
 
 @router.post("/rwa-advisory", response_model=RwaAdvisoryResponse)

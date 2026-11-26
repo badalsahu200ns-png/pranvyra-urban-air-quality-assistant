@@ -117,22 +117,22 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* Title & Privacy Banner */}
-      <div className="bg-[#0F1E36] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+      <div className="ui-card sm:p-8 shadow-xl">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ui-badge-good px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider">
                 Decision Support
               </span>
-              <span className="text-xs text-slate-400">
-                Current AQI ({currentCity}): <strong className="text-emerald-400">{currentAqi !== null ? currentAqi : 'Unavailable'}</strong>
+              <span className="text-xs text-ink-secondary">
+                Current AQI ({currentCity}): <strong className="text-brand">{currentAqi !== null ? currentAqi : 'Unavailable'}</strong>
               </span>
             </div>
-            <h2 className="text-2xl font-black text-white flex items-center gap-2.5 mt-1.5">
-              <ShieldAlert className="w-6 h-6 text-emerald-400" />
+            <h2 className="text-2xl font-black text-ink flex items-center gap-2.5 mt-1.5">
+              <ShieldAlert className="w-6 h-6 text-brand shrink-0" />
               <span>{language === 'hi' ? 'फैमिली एयर गार्जियन (Family Air Guardian)' : 'Family Air Guardian'}</span>
             </h2>
-            <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+            <p className="text-sm text-ink-secondary mt-1 max-w-2xl">
               {language === 'hi'
                 ? 'पारिवारिक संवेदनशीलता और दैनिक दिनचर्या के आधार पर साक्ष्य-आधारित वायु सुरक्षा कार्य योजना।'
                 : 'Household-aware air quality guidance and daily protection actions.'}
@@ -140,25 +140,28 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
           </div>
 
           {/* Privacy Consent Toggle */}
-          <div className="flex items-center gap-3 bg-slate-900/90 border border-slate-700/80 px-4 py-2.5 rounded-2xl shrink-0">
-            <Lock className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center gap-3 bg-surface-secondary border border-token px-4 py-2.5 rounded-2xl shrink-0">
+            <Lock className="w-4 h-4 text-brand shrink-0" />
             <div className="text-xs">
-              <span className="font-semibold text-white block">
+              <span className="font-semibold text-ink block">
                 {language === 'hi' ? 'स्थानीय प्रोफ़ाइल सहेजें' : 'Store Profile Locally'}
               </span>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[11px] text-ink-secondary">
                 {consented ? 'Stored in browser only' : 'Session only (Not saved)'}
               </span>
             </div>
             <button
+              type="button"
+              role="switch"
+              aria-checked={consented}
               onClick={handleConsentToggle}
               aria-label="Toggle profile storage consent"
-              className={`w-10 h-5 rounded-full transition-colors relative ${
-                consented ? 'bg-emerald-500' : 'bg-slate-700'
+              className={`w-10 h-5 rounded-full transition-colors relative border border-token ${
+                consented ? 'bg-brand' : 'bg-surface-hover'
               }`}
             >
               <span
-                className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${
                   consented ? 'translate-x-5' : 'translate-x-0.5'
                 }`}
               />
@@ -167,8 +170,8 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
         </div>
 
         {saveAlert && (
-          <div className="mt-4 text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <div role="status" className="mt-4 text-xs ui-badge-good rounded-xl p-3 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>Preferences saved in your browser with your explicit consent. Zero external transmission.</span>
           </div>
         )}
@@ -177,13 +180,13 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
       {/* Household Profile Inputs Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Household Demographics Card */}
-        <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Baby className="w-4 h-4 text-emerald-400" />
+        <div className="ui-card p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-ink flex items-center gap-2">
+              <Baby className="w-4 h-4 text-brand shrink-0" />
               <span>{language === 'hi' ? 'परिवार के सदस्य (Demographics)' : 'Household Members'}</span>
             </h3>
-            <span className="text-[11px] text-slate-400">Select all who reside here</span>
+            <span className="text-xs text-ink-secondary">Select all who reside here</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -194,17 +197,18 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
                 <button
                   key={opt.key}
                   type="button"
+                  aria-pressed={isChecked}
                   onClick={() => handleToggleDemographic(opt.key as keyof FamilyGuardianProfile)}
                   className={`text-left p-3 rounded-xl border transition flex items-start gap-2.5 ${
                     isChecked
-                      ? 'bg-emerald-500/15 border-emerald-500/60 text-white shadow-sm'
-                      : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:border-slate-700'
+                      ? 'bg-brand text-brand-fg border-transparent shadow-sm'
+                      : 'bg-surface-secondary border-token text-ink hover:bg-surface-hover'
                   }`}
                 >
-                  <IconComp className={`w-4 h-4 mt-0.5 shrink-0 ${isChecked ? 'text-emerald-400' : 'text-slate-500'}`} />
+                  <IconComp className={`w-4 h-4 mt-0.5 shrink-0 ${isChecked ? 'text-brand-fg' : 'text-brand'}`} />
                   <div>
                     <span className="text-xs font-bold block">{opt.label}</span>
-                    <span className="text-[10px] text-slate-400 block">{opt.desc}</span>
+                    <span className={`text-[11px] block mt-0.5 ${isChecked ? 'opacity-90' : 'text-ink-secondary'}`}>{opt.desc}</span>
                   </div>
                 </button>
               );
@@ -213,23 +217,24 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
         </div>
 
         {/* Daily Routine & Household Practices */}
-        <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-cyan-400" />
+        <div className="ui-card p-6 space-y-4">
+          <h3 className="text-base font-bold text-ink flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-brand shrink-0" />
             <span>{language === 'hi' ? 'दैनिक आदतें एवं दिनचर्या' : 'Routines & Daily Exposure Factors'}</span>
           </h3>
 
           <div className="space-y-3.5 text-xs">
             {/* Primary Commute Mode */}
             <div>
-              <label className="text-slate-300 font-semibold block mb-1.5 flex items-center gap-1.5">
-                <Bike className="w-3.5 h-3.5 text-cyan-400" />
+              <label htmlFor="family-commute-mode" className="text-ink font-semibold block mb-1.5 flex items-center gap-1.5">
+                <Bike className="w-3.5 h-3.5 text-brand" />
                 <span>{language === 'hi' ? 'दैनिक मुख्य यात्रा साधन' : 'Primary Commute Mode'}</span>
               </label>
               <select
+                id="family-commute-mode"
                 value={profile.commute_mode || 'public_transit'}
                 onChange={(e) => handleSelectField('commute_mode', e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500 text-xs"
+                className="ui-input text-xs"
               >
                 <option value="two_wheeler">Two-Wheeler (Motorcycle / Scooter) — High Direct Tailpipe Infiltration</option>
                 <option value="public_transit">Public Transit (Bus / Metro) — Moderate Platform Exposure</option>
@@ -241,14 +246,15 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
 
             {/* Cooking Habits */}
             <div>
-              <label className="text-slate-300 font-semibold block mb-1.5 flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-amber-400" />
+              <label htmlFor="family-cooking-style" className="text-ink font-semibold block mb-1.5 flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-[var(--status-warn-fg)]" />
                 <span>{language === 'hi' ? 'रसोई का प्रकार' : 'Cooking Style & Exhaust'}</span>
               </label>
               <select
+                id="family-cooking-style"
                 value={profile.cooking_style || 'lpg_exhaust'}
                 onChange={(e) => handleSelectField('cooking_style', e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-amber-500 text-xs"
+                className="ui-input text-xs"
               >
                 <option value="lpg_exhaust">LPG / Piped Natural Gas with Working Exhaust Fan</option>
                 <option value="lpg_no_exhaust">LPG without Exhaust Fan (Tadka Oil Lingering)</option>
@@ -258,14 +264,15 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
 
             {/* Ventilation Habits */}
             <div>
-              <label className="text-slate-300 font-semibold block mb-1.5 flex items-center gap-1.5">
-                <Wind className="w-3.5 h-3.5 text-emerald-400" />
+              <label htmlFor="family-ventilation" className="text-ink font-semibold block mb-1.5 flex items-center gap-1.5">
+                <Wind className="w-3.5 h-3.5 text-brand" />
                 <span>{language === 'hi' ? 'खिड़की खोलने की आदत' : 'Window Ventilation Habits'}</span>
               </label>
               <select
+                id="family-ventilation"
                 value={profile.ventilation_habits || 'afternoon_ventilation'}
                 onChange={(e) => handleSelectField('ventilation_habits', e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500 text-xs"
+                className="ui-input text-xs"
               >
                 <option value="afternoon_ventilation">Afternoon Ventilation (12 PM - 3 PM) — Recommended</option>
                 <option value="morning_ventilation">Early Morning Open Windows (Traps Ground Smog)</option>
@@ -275,20 +282,23 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
             </div>
 
             {/* Incense / Coils Toggle */}
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
-              <span className="flex items-center gap-1.5 text-slate-300">
-                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-secondary border border-token">
+              <span className="flex items-center gap-1.5 text-ink font-medium">
+                <Sparkles className="w-3.5 h-3.5 text-brand shrink-0" />
                 <span>{language === 'hi' ? 'अगरबत्ती या मच्छर कॉइल का दैनिक उपयोग' : 'Daily Incense / Mosquito Coil Burning'}</span>
               </span>
               <button
                 type="button"
+                role="switch"
+                aria-checked={Boolean(profile.incense_or_coils)}
+                aria-label="Daily Incense or Mosquito Coil Burning"
                 onClick={() => handleToggleDemographic('incense_or_coils')}
-                className={`w-9 h-5 rounded-full transition-colors relative ${
-                  profile.incense_or_coils ? 'bg-purple-500' : 'bg-slate-700'
+                className={`w-9 h-5 rounded-full transition-colors relative border border-token shrink-0 ${
+                  profile.incense_or_coils ? 'bg-brand' : 'bg-surface-hover'
                 }`}
               >
                 <span
-                  className={`block w-3.5 h-3.5 rounded-full bg-white transition-transform ${
+                  className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${
                     profile.incense_or_coils ? 'translate-x-4.5' : 'translate-x-0.5'
                   }`}
                 />
@@ -301,9 +311,10 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
       {/* Action Button */}
       <div className="flex justify-center">
         <button
+          type="button"
           onClick={handleGeneratePlan}
-          disabled={isLoading}
-          className="px-8 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition flex items-center gap-2"
+          disabled={isLoading || currentAqi === null}
+          className="ui-btn-primary px-8 py-3 text-sm tracking-wide shadow-lg"
         >
           {isLoading ? (
             <>
@@ -322,30 +333,32 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
       {/* Generated Prioritized Action Cards */}
       {guardianPlan && (
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-token pb-3 gap-3">
             <div>
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <h3 className="text-lg font-bold text-ink flex flex-wrap items-center gap-2">
                 <span>{language === 'hi' ? 'प्राथमिकता-आधारित पारिवारिक सुरक्षा कदम' : 'Prioritized Household Protection Actions'}</span>
-                <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <span className="ui-badge-good text-xs font-mono px-2.5 py-0.5 rounded-full">
                   {filteredActions.length} Actions
                 </span>
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-ink-secondary mt-0.5">
                 {language === 'hi' ? guardianPlan.household_summary_hi : guardianPlan.household_summary_en}
               </p>
             </div>
 
             {/* Budget Filter Pills */}
-            <div className="flex items-center gap-1.5 shrink-0 bg-slate-900 p-1 rounded-xl border border-slate-800">
-              <span className="text-[10px] text-slate-400 px-2 font-semibold">Budget:</span>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0 bg-surface-secondary p-1 rounded-xl border border-token">
+              <span className="text-[11px] text-ink-secondary px-2 font-semibold">Budget:</span>
               {(['ALL', 'FREE', 'UNDER_500'] as const).map((b) => (
                 <button
                   key={b}
+                  type="button"
+                  aria-pressed={activeBudgetFilter === b}
                   onClick={() => setActiveBudgetFilter(b)}
-                  className={`text-[10px] font-bold px-2.5 py-1 rounded-lg transition ${
+                  className={`text-xs font-bold px-2.5 py-1 rounded-lg transition ${
                     activeBudgetFilter === b
-                      ? 'bg-emerald-500 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-brand text-brand-fg shadow-sm'
+                      : 'text-ink hover:bg-surface-hover'
                   }`}
                 >
                   {b === 'ALL' ? 'All' : (b === 'FREE' ? 'Free (₹0)' : '<₹500')}
@@ -361,56 +374,56 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
               return (
                 <div
                   key={action.id}
-                  className={`bg-[#0F1E36] border rounded-2xl p-5 shadow-sm space-y-3 transition flex flex-col justify-between ${
-                    isCrit ? 'border-rose-500/40 bg-rose-950/10' : (isHigh ? 'border-amber-500/30' : 'border-slate-800')
+                  className={`ui-card p-5 space-y-3 transition flex flex-col justify-between ${
+                    isCrit ? 'border-[var(--status-danger-border)]' : isHigh ? 'border-[var(--status-warn-border)]' : 'border-token'
                   }`}
                 >
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="ui-badge-good text-[11px] font-bold px-2.5 py-0.5 rounded">
                         {language === 'hi' ? action.applies_to_hi : action.applies_to}
                       </span>
                       <span
-                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
+                        className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded ${
                           isCrit
-                            ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                            : (isHigh
-                                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                                : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40')
+                            ? 'ui-badge-danger'
+                            : isHigh
+                            ? 'ui-badge-warn'
+                            : 'ui-badge-info'
                         }`}
                       >
                         {action.priority} Priority
                       </span>
                     </div>
 
-                    <h4 className="text-sm font-bold text-white leading-snug">
+                    <h4 className="text-sm font-bold text-ink leading-snug">
                       {language === 'hi' ? action.title_hi : action.title}
                     </h4>
 
-                    <p className="text-xs text-slate-300 leading-relaxed">
+                    <p className="text-xs text-ink-secondary leading-relaxed">
                       {language === 'hi' ? action.why_it_matters_hi : action.why_it_matters}
                     </p>
                   </div>
 
-                  <div className="space-y-2 pt-3 border-t border-slate-800/80 text-[11px]">
-                    <div className="grid grid-cols-2 gap-2 text-slate-400">
+                  <div className="space-y-2 pt-3 border-t border-token text-xs">
+                    <div className="grid grid-cols-2 gap-2 text-ink-secondary">
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-cyan-400 shrink-0" />
+                        <Clock className="w-3.5 h-3.5 text-brand shrink-0" />
                         <span className="truncate">{language === 'hi' ? action.timing_window_hi : action.timing_window}</span>
                       </span>
-                      <span className="flex items-center gap-1 font-semibold text-emerald-400">
-                        <Coins className="w-3 h-3 shrink-0" />
+                      <span className="flex items-center gap-1 font-semibold text-brand">
+                        <Coins className="w-3.5 h-3.5 shrink-0" />
                         <span>{action.cost_description}</span>
                       </span>
                     </div>
 
-                    <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800/80 space-y-1">
-                      <div className="text-[10px] text-slate-400 flex items-start gap-1">
-                        <BookOpen className="w-3 h-3 text-slate-500 shrink-0 mt-0.5" />
-                        <span><strong>Evidence:</strong> {action.scientific_evidence}</span>
+                    <div className="p-2.5 rounded-lg bg-surface-secondary border border-token space-y-1">
+                      <div className="text-[11px] text-ink-secondary flex items-start gap-1.5">
+                        <BookOpen className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
+                        <span><strong className="text-ink">Evidence:</strong> {action.scientific_evidence}</span>
                       </div>
-                      <div className="text-[10px] text-slate-500 italic pl-4">
-                        ⚠️ <strong>Limitation:</strong> {action.limitations}
+                      <div className="text-[11px] text-ink-secondary italic pl-5">
+                        <strong className="text-ink">Limitation:</strong> {action.limitations}
                       </div>
                     </div>
                   </div>
@@ -420,9 +433,9 @@ export const FamilyPlanner: React.FC<FamilyPlannerProps> = ({
           </div>
 
           {/* Medical Disclaimer Alert */}
-          <div className="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4 flex items-start gap-3 text-xs text-slate-300">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div>
+          <div role="note" className="ui-badge-warn rounded-2xl p-4 flex items-start gap-3 text-xs">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="text-ink">
               <strong>{t.common.disclaimer}:</strong> PRANVYRA provides environmental risk mitigation intelligence, not clinical diagnosis or medical treatment. Consult a healthcare professional for personal medical concerns.
             </div>
           </div>

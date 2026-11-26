@@ -1,8 +1,12 @@
 import sys
 import os
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from app.services.database import set_db_path_for_testing
+from app.services.rate_limiter import voice_rate_limiter
 
 from app.main import health_check
 from app.api.air_quality import get_current_air_quality, simulate_scenario, list_quick_cities
@@ -29,6 +33,16 @@ from fastapi import HTTPException
 
 
 class PranvyraDirectTestSuite(unittest.TestCase):
+    def setUp(self):
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        set_db_path_for_testing(os.path.join(self._tmp_dir.name, "test_api.db"))
+        voice_rate_limiter.reset()
+
+    def tearDown(self):
+        set_db_path_for_testing(None)
+        voice_rate_limiter.reset()
+        self._tmp_dir.cleanup()
+
     def test_health_check(self):
         """Validates /health endpoint."""
         res = health_check()

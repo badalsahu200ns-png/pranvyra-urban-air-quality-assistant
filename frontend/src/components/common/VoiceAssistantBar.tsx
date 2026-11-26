@@ -84,18 +84,20 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
   };
 
   return (
-    <div className="bg-[#0F1E36]/90 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-xl backdrop-blur-md transition-all">
+    <div className="ui-card p-3 sm:p-4 shadow-xl backdrop-blur-md transition-all">
       <div className="flex flex-col sm:flex-row items-center gap-3">
         {/* Mic Activation Button */}
         <div className="flex items-center gap-2 shrink-0">
           <button
+            type="button"
             onClick={toggleListening}
             disabled={isProcessing}
             title={isListening ? 'Stop listening' : 'Start voice input (Hindi / English)'}
+            aria-label={isListening ? 'Stop listening' : 'Start voice input'}
             className={`relative p-3 rounded-full transition-all duration-300 flex items-center justify-center ${
               isListening
-                ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/50 scale-105 animate-pulse'
-                : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
+                ? 'bg-rose-600 text-white shadow-lg scale-105 animate-pulse'
+                : 'bg-brand hover:bg-brand-secondary text-brand-fg shadow-md'
             }`}
           >
             {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -106,9 +108,11 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
 
           {isSpeaking && (
             <button
+              type="button"
               onClick={handleStopSpeaking}
               title="Stop voice playback"
-              className="p-2.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 hover:bg-amber-500/30 transition"
+              aria-label="Stop voice playback"
+              className="p-2.5 rounded-full ui-badge-warn transition"
             >
               <VolumeX className="w-4 h-4" />
             </button>
@@ -117,11 +121,12 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
 
         {/* Live Transcript / Text Fallback Input */}
         <form onSubmit={handleManualSubmit} className="flex-1 w-full flex items-center gap-2">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <input
               type="text"
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
+              aria-label={language === 'hi' ? 'आवाज़ में बोलें या टाइप करें' : 'Speak or type inquiry'}
               placeholder={
                 isListening
                   ? t.voice.listening
@@ -129,17 +134,17 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
                   ? 'आवाज़ में बोलें या टाइप करें (उदा. क्या आज बच्चे बाहर खेल सकते हैं?)...'
                   : 'Speak or type inquiry (e.g., Is it safe for my child to play today?)...'
               }
-              className={`w-full bg-slate-900/90 border rounded-xl py-2.5 pl-4 pr-10 text-sm text-white placeholder-slate-400 focus:outline-none transition ${
+              className={`ui-input py-2.5 pl-4 pr-10 text-sm ${
                 isListening
                   ? 'border-rose-500 ring-2 ring-rose-500/20'
-                  : 'border-slate-700 focus:border-emerald-500'
+                  : ''
               }`}
             />
             {isListening && (
               <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                <span className="w-1.5 h-3 bg-rose-400 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                <span className="w-1.5 h-4 bg-rose-400 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                <span className="w-1.5 h-3 bg-rose-400 rounded-full animate-bounce"></span>
+                <span className="w-1.5 h-3 bg-rose-500 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                <span className="w-1.5 h-4 bg-rose-500 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                <span className="w-1.5 h-3 bg-rose-500 rounded-full animate-bounce"></span>
               </div>
             )}
           </div>
@@ -147,7 +152,7 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
           <button
             type="submit"
             disabled={!transcript.trim() || isProcessing}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-emerald-500 text-white disabled:opacity-40 disabled:hover:bg-slate-800 transition font-medium text-xs flex items-center gap-1.5 shrink-0"
+            className="ui-btn-primary text-xs px-4 py-2.5 shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Ask</span>
@@ -157,8 +162,8 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
 
       {/* Error or Permission Alert */}
       {errorMessage && (
-        <div className="mt-2 text-xs text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-lg p-2 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+        <div role="alert" className="mt-2 text-xs ui-badge-danger rounded-lg p-2 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}

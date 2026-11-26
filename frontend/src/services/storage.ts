@@ -21,6 +21,7 @@ const STORAGE_KEYS = {
   INDOOR_READINGS: 'pranvyra_indoor_readings',
   EXPOSURE_HISTORY: 'pranvyra_exposure_history',
   TRACKED_ACTIONS: 'pranvyra_tracked_actions',
+  MAP_AVATAR: 'pranvyra_map_avatar',
 };
 
 const SESSION_KEYS = {
@@ -479,5 +480,30 @@ export function clearTrackedActions(): void {
     localStorage.removeItem(STORAGE_KEYS.TRACKED_ACTIONS);
   } catch (e) {
     console.error('Error clearing tracked actions', e);
+  }
+}
+
+// ----------------------------------------------------
+// Explicit Map Avatar Preference (Never inferred from name)
+// ----------------------------------------------------
+export type StoredMapAvatar = 'neutral' | 'male' | 'female';
+
+export function loadMapAvatarPreference(): StoredMapAvatar {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.MAP_AVATAR);
+    if (val === 'male' || val === 'female' || val === 'neutral') {
+      return val;
+    }
+  } catch (e) {
+    console.error('Error loading map avatar preference', e);
+  }
+  return 'neutral';
+}
+
+export function saveMapAvatarPreference(avatar: StoredMapAvatar): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.MAP_AVATAR, avatar);
+  } catch (e) {
+    console.error('Error saving map avatar preference', e);
   }
 }

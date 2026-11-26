@@ -135,29 +135,30 @@ export const AICopilot: React.FC<AICopilotProps> = ({
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Title Header */}
-      <div className="bg-[#0F1E36] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
-        <h2 className="text-2xl font-black text-white flex items-center gap-2.5">
-          <Bot className="w-6 h-6 text-emerald-400" />
+      <div className="ui-card sm:p-8 shadow-xl">
+        <h2 className="text-2xl font-black text-ink flex items-center gap-2.5">
+          <Bot className="w-6 h-6 text-brand shrink-0" />
           {t.copilot.title}
         </h2>
-        <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+        <p className="text-sm text-ink-secondary mt-1 max-w-2xl">
           {t.copilot.subtitle}
         </p>
 
         {/* Quick prompt pills */}
         <div className="pt-4">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary block mb-2">
             {t.copilot.quickPromptsTitle}
           </span>
           <div className="flex flex-wrap gap-2">
             {quickPrompts.map((p, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => handleSendPrompt(p)}
                 disabled={isLoading}
-                className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 hover:border-emerald-500/60 text-xs text-slate-200 hover:text-white transition text-left"
+                className="px-3.5 py-1.5 rounded-full bg-surface-secondary border border-token hover:border-brand text-xs text-ink hover:bg-surface-hover transition text-left font-medium"
               >
-                💡 {p}
+                {p}
               </button>
             ))}
           </div>
@@ -175,7 +176,7 @@ export const AICopilot: React.FC<AICopilotProps> = ({
               className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
             >
               {!isUser && (
-                <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0 mt-1">
+                <div className="w-8 h-8 rounded-full ui-badge-good flex items-center justify-center shrink-0 mt-1">
                   <Bot className="w-4 h-4" />
                 </div>
               )}
@@ -183,13 +184,13 @@ export const AICopilot: React.FC<AICopilotProps> = ({
               <div
                 className={`max-w-2xl rounded-2xl p-4 sm:p-5 space-y-3 ${
                   isUser
-                    ? 'bg-emerald-600 text-white shadow-lg'
-                    : 'bg-[#0F1E36] border border-slate-800 text-slate-200 shadow-md'
+                    ? 'bg-brand text-brand-fg shadow-md'
+                    : 'bg-surface border border-token text-ink shadow-sm'
                 }`}
               >
                 {/* Standard Text message (or welcome) */}
                 {msg.text && (
-                  <p className="text-sm leading-relaxed">{msg.text}</p>
+                  <p className={`text-sm leading-relaxed ${isUser ? 'text-brand-fg' : 'text-ink'}`}>{msg.text}</p>
                 )}
 
                 {/* Structured Copilot Response */}
@@ -197,10 +198,10 @@ export const AICopilot: React.FC<AICopilotProps> = ({
                   <div className="space-y-4">
                     {/* Tool Calls Execution Tag */}
                     {msg.response.tool_calls_executed && msg.response.tool_calls_executed.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400 bg-slate-900/90 py-1 px-2.5 rounded-lg border border-slate-800">
-                        <Cpu className="w-3 h-3 text-cyan-400" />
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-brand bg-surface-secondary py-1.5 px-2.5 rounded-lg border border-token">
+                        <Cpu className="w-3.5 h-3.5 shrink-0" />
                         <span>Tools Invoked:</span>
-                        <span className="text-slate-300">
+                        <span className="text-ink font-semibold">
                           {msg.response.tool_calls_executed.join(', ')}
                         </span>
                       </div>
@@ -208,35 +209,35 @@ export const AICopilot: React.FC<AICopilotProps> = ({
 
                     {/* Summary */}
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-brand mb-1">
                         {t.copilot.summaryTitle}
                       </h4>
-                      <p className="text-sm font-semibold text-white leading-relaxed">
+                      <p className="text-sm font-semibold text-ink leading-relaxed">
                         {msg.response.summary}
                       </p>
                     </div>
 
                     {/* Evidence Box */}
                     {msg.response.current_evidence && (
-                      <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
-                        <span className="font-bold text-slate-300 block">
+                      <div className="ui-card-secondary p-3 text-xs space-y-1">
+                        <span className="font-bold text-ink block">
                           {t.copilot.evidenceTitle}
                         </span>
-                        <div className="grid grid-cols-2 gap-2 text-slate-400">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-ink-secondary">
                           <p>
-                            Location: <strong className="text-white">{msg.response.current_evidence.location}</strong>
+                            Location: <strong className="text-ink">{msg.response.current_evidence.location}</strong>
                           </p>
                           <p>
                             AQI:{' '}
-                            <strong className="text-emerald-400">
+                            <strong className="text-brand">
                               {msg.response.current_evidence.aqi} ({msg.response.current_evidence.category})
                             </strong>
                           </p>
                           <p>
-                            Dominant: <strong className="text-amber-400">{msg.response.current_evidence.dominant_pollutant}</strong>
+                            Dominant: <strong className="text-[var(--status-warn-fg)]">{msg.response.current_evidence.dominant_pollutant}</strong>
                           </p>
                           <p className="truncate">
-                            Provenance: <span className="text-[10px]">{msg.response.current_evidence.provenance}</span>
+                            Provenance: <span className="text-[11px] text-ink">{msg.response.current_evidence.provenance}</span>
                           </p>
                         </div>
                       </div>
@@ -245,14 +246,14 @@ export const AICopilot: React.FC<AICopilotProps> = ({
                     {/* Actionable Recommendations */}
                     {msg.response.recommendations && msg.response.recommendations.length > 0 && (
                       <div className="space-y-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-ink">
                           {t.copilot.recommendationsTitle}
                         </h4>
-                        <ul className="space-y-1.5 text-xs text-slate-200">
+                        <ul className="space-y-1.5 text-xs text-ink-secondary">
                           {msg.response.recommendations.map((rec, rIdx) => (
                             <li key={rIdx} className="flex items-start gap-2">
-                              <span className="text-emerald-400 mt-0.5">•</span>
-                              <span>{rec}</span>
+                              <span className="text-brand mt-0.5 font-bold">•</span>
+                              <span className="text-ink">{rec}</span>
                             </li>
                           ))}
                         </ul>
@@ -261,34 +262,48 @@ export const AICopilot: React.FC<AICopilotProps> = ({
 
                     {/* Explanation */}
                     {msg.response.explanation && (
-                      <div className="p-3 bg-slate-900/80 rounded-xl border border-slate-800 text-xs text-slate-300 leading-relaxed">
-                        <strong className="text-slate-200 block mb-0.5">{t.copilot.explanationTitle}:</strong>
+                      <div className="p-3 bg-surface-secondary rounded-xl border border-token text-xs text-ink-secondary leading-relaxed">
+                        <strong className="text-ink block mb-0.5">{t.copilot.explanationTitle}:</strong>
                         <span>{msg.response.explanation}</span>
                       </div>
                     )}
 
                     {/* Confidence & Sources Footer */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[10px] text-slate-400">
-                      <span className="italic">{msg.response.confidence_and_limitations}</span>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-token text-[11px] text-ink-secondary">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded font-semibold ${
+                            msg.response.is_ai_generated
+                              ? 'ui-badge-info'
+                              : 'ui-badge-warn'
+                          }`}
+                        >
+                          {msg.response.is_ai_generated
+                            ? 'AI Generated (Gemini)'
+                            : 'Deterministic Rule Fallback'}
+                        </span>
+                        <span className="italic">{msg.response.confidence_and_limitations}</span>
+                      </div>
 
                       {/* Read Aloud Button */}
                       <button
+                        type="button"
                         onClick={() =>
                           handleVoiceReadout(
                             msg.id,
                             `${msg.response?.summary}. ${msg.response?.recommendations.join('. ')}`
                           )
                         }
-                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-white transition flex items-center gap-1 font-semibold shrink-0"
+                        className="ui-btn-secondary px-2.5 py-1 text-xs text-brand shrink-0"
                       >
                         {activeSpeechId === msg.id ? (
                           <>
-                            <VolumeX className="w-3 h-3 text-rose-400" />
+                            <VolumeX className="w-3.5 h-3.5 text-[var(--status-danger-fg)]" />
                             <span>{t.copilot.stopAudio}</span>
                           </>
                         ) : (
                           <>
-                            <Volume2 className="w-3 h-3" />
+                            <Volume2 className="w-3.5 h-3.5" />
                             <span>{t.copilot.readAloud}</span>
                           </>
                         )}
@@ -298,7 +313,7 @@ export const AICopilot: React.FC<AICopilotProps> = ({
                 )}
 
                 <div className="flex justify-end">
-                  <span className="text-[10px] opacity-60">{msg.timestamp}</span>
+                  <span className={`text-[11px] ${isUser ? 'opacity-85' : 'text-ink-muted'}`}>{msg.timestamp}</span>
                 </div>
               </div>
             </div>
@@ -307,9 +322,9 @@ export const AICopilot: React.FC<AICopilotProps> = ({
 
         {/* Loading Indicator */}
         {isLoading && (
-          <div className="flex items-center gap-3 p-4 bg-[#0F1E36] border border-slate-800 rounded-2xl w-fit">
-            <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
-            <span className="text-xs text-slate-300 font-medium animate-pulse">
+          <div className="flex items-center gap-3 p-4 ui-card w-fit">
+            <RefreshCw className="w-4 h-4 text-brand animate-spin" />
+            <span className="text-xs text-ink font-medium animate-pulse">
               {t.copilot.processing}
             </span>
           </div>
@@ -322,20 +337,21 @@ export const AICopilot: React.FC<AICopilotProps> = ({
           e.preventDefault();
           handleSendPrompt(inputPrompt);
         }}
-        className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-2.5 flex items-center gap-2 shadow-lg"
+        className="bg-surface border border-token rounded-2xl p-2.5 flex items-center gap-2 shadow-lg"
       >
         <input
           type="text"
           value={inputPrompt}
           onChange={(e) => setInputPrompt(e.target.value)}
           placeholder={t.copilot.askPlaceholder}
+          aria-label={t.copilot.askPlaceholder}
           disabled={isLoading}
-          className="flex-1 bg-transparent px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none"
+          className="flex-1 bg-transparent px-3 py-2 text-sm text-ink placeholder-[var(--text-muted)] focus:outline-none min-w-0"
         />
         <button
           type="submit"
           disabled={!inputPrompt.trim() || isLoading}
-          className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-800 text-white font-bold text-xs tracking-wider transition flex items-center gap-2"
+          className="ui-btn-primary px-5 py-2.5 text-xs tracking-wider shrink-0"
         >
           <Send className="w-3.5 h-3.5" />
           <span>{t.copilot.sendBtn}</span>

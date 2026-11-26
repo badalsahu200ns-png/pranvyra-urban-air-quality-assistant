@@ -59,9 +59,10 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
   // Personal Exposure Calculator State
   const [calcActivity, setCalcActivity] = useState<string>('WALKING');
   const [calcDuration, setCalcDuration] = useState<number>(30);
-  const [calcTimeOfDay, setCalcTimeOfDay] = useState<string>('07:00 AM');
+  const [calcTimeOfDay, setCalcTimeOfDay] = useState<string>('06:30 AM');
   const [calcResult, setCalcResult] = useState<ActivityExposureRecord | null>(null);
   const [calcLoading, setCalcLoading] = useState<boolean>(false);
+  const [calcError, setCalcError] = useState<string | null>(null);
   const [exposureHistory, setExposureHistory] = useState<ActivityExposureRecord[]>(loadExposureHistory);
 
   useEffect(() => {
@@ -94,6 +95,7 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
   const handleCalculateExposure = async () => {
     if (resolvedPm25 === null) return;
     setCalcLoading(true);
+    setCalcError(null);
     try {
       const res = await calculatePersonalExposure({
         activity_type: calcActivity,
@@ -105,8 +107,14 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
       setCalcResult(res);
       saveExposureRecord(res);
       setExposureHistory(loadExposureHistory());
-    } catch (e) {
+    } catch (e: any) {
       console.error('Exposure calculation error', e);
+      setCalcError(
+        e?.message ||
+          (isHi
+            ? 'व्यक्तिगत एक्सपोज़र सूचकांक की गणना विफल रही। कृपया पुनः प्रयास करें।'
+            : 'Unable to calculate exposure indicator right now. Please retry.')
+      );
     } finally {
       setCalcLoading(false);
     }
@@ -123,13 +131,13 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
     switch (status) {
       case 'Safe':
       case 'Safe (Indoors)':
-        return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40';
+        return 'ui-badge-good';
       case 'Caution':
-        return 'bg-amber-500/20 text-amber-400 border-amber-500/40';
+        return 'ui-badge-warn';
       case 'Avoid':
-        return 'bg-orange-500/20 text-orange-400 border-orange-500/40';
+        return 'ui-badge-warn';
       default:
-        return 'bg-rose-500/20 text-rose-400 border-rose-500/40';
+        return 'ui-badge-danger';
     }
   };
 
@@ -143,22 +151,22 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* Title Header with Progress Tracker */}
-      <div className="bg-[#0F1E36] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+      <div className="ui-card sm:p-8 shadow-xl">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ui-badge-good px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider">
                 Diurnal Dispersion Synchronized
               </span>
-              <span className="text-xs text-slate-400">
-                Context City: <strong className="text-emerald-400">{city} ({aqi !== null ? `AQI ${aqi}` : 'AQI Unavailable'})</strong>
+              <span className="text-xs text-ink-secondary">
+                Context City: <strong className="text-brand">{city} ({aqi !== null ? `AQI ${aqi}` : 'AQI Unavailable'})</strong>
               </span>
             </div>
-            <h2 className="text-2xl font-black text-white flex items-center gap-2.5 mt-1.5">
-              <Calendar className="w-6 h-6 text-emerald-400" />
+            <h2 className="text-2xl font-black text-ink flex items-center gap-2.5 mt-1.5">
+              <Calendar className="w-6 h-6 text-brand shrink-0" />
               <span>{language === 'hi' ? 'दैनिक स्वच्छ-वायु दिनचर्या एवं एक्सपोज़र इंटेलिजेंस' : 'Daily Routine & Personal Exposure Intelligence'}</span>
             </h2>
-            <p className="text-sm text-slate-300 mt-1 max-w-2xl">
+            <p className="text-sm text-ink-secondary mt-1 max-w-2xl">
               {language === 'hi'
                 ? 'सौर तापीय फैलाव और वायुमंडलीय इनवर्जन के आधार पर व्यक्तिगत दिनचर्या और शारीरिक एक्सपोज़र सूचकांक।'
                 : 'Hour-by-hour schedule synchronized with solar convective boundary layer mixing and personal exposure tracking.'}
@@ -166,14 +174,14 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
           </div>
 
           {/* Daily Action Progress Pill */}
-          <div className="bg-slate-900/90 border border-slate-700/80 px-4 py-3 rounded-2xl shrink-0 min-w-[200px]">
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="text-slate-400 font-semibold">Today's Protection Actions:</span>
-              <span className="font-bold text-emerald-400 font-mono">{completedCount}/{totalSlots} Done</span>
+          <div className="bg-surface-secondary border border-token px-4 py-3 rounded-2xl shrink-0 min-w-[200px] w-full sm:w-auto">
+            <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
+              <span className="text-ink-secondary font-semibold">Today's Protection Actions:</span>
+              <span className="font-bold text-brand font-mono">{completedCount}/{totalSlots} Done</span>
             </div>
-            <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-surface-hover border border-token h-2.5 rounded-full overflow-hidden">
               <div
-                className="bg-emerald-500 h-full transition-all duration-500"
+                className="bg-brand h-full transition-all duration-500"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -182,18 +190,18 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
       </div>
 
       {/* Flagship Section 1: Personal Activity Exposure Calculator (AirSafe Model) */}
-      <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-6 shadow-lg space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <div className="ui-card p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-token pb-3">
           <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Activity className="w-5 h-5 text-emerald-400" />
+            <h3 className="text-base font-bold text-ink flex items-center gap-2">
+              <Activity className="w-5 h-5 text-brand shrink-0" />
               <span>Personal Activity Exposure Calculator (AirSafe Concentration-Time Model)</span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-ink-secondary mt-0.5">
               Physical model: E = C &times; t (&mu;g&middot;h/m&sup3;) multiplied by ventilation minute-volume (V<sub>E</sub>). Environmental indicator, not internal biological dose.
             </p>
           </div>
-          <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300">
+          <span className="text-xs font-mono px-3 py-1 rounded-full bg-surface-secondary border border-token text-ink font-medium shrink-0">
             {pm25 != null
               ? `Live PM2.5: ${pm25} µg/m³`
               : aqi !== null
@@ -204,11 +212,12 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
           <div>
-            <label className="text-slate-300 font-bold block mb-1.5">Activity Type</label>
+            <label htmlFor="routine-activity" className="text-ink font-bold block mb-1.5">Activity Type</label>
             <select
+              id="routine-activity"
               value={calcActivity}
               onChange={(e) => setCalcActivity(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-medium"
+              className="ui-input text-xs font-medium"
             >
               <option value="RESTING">Resting / Sitting (1.0x Minute Volume)</option>
               <option value="WALKING">Walking / Light Commute (2.2x Minute Volume)</option>
@@ -220,24 +229,26 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
           </div>
 
           <div>
-            <label className="text-slate-300 font-bold block mb-1.5">Duration (Minutes)</label>
+            <label htmlFor="routine-duration" className="text-ink font-bold block mb-1.5">Duration (Minutes)</label>
             <input
+              id="routine-duration"
               type="number"
               min="5"
               max="240"
               step="5"
               value={calcDuration}
               onChange={(e) => setCalcDuration(parseInt(e.target.value, 10) || 30)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-mono focus:outline-none focus:border-emerald-500"
+              className="ui-input font-mono text-xs"
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-bold block mb-1.5">Scheduled Time</label>
+            <label htmlFor="routine-time" className="text-ink font-bold block mb-1.5">Scheduled Time</label>
             <select
+              id="routine-time"
               value={calcTimeOfDay}
               onChange={(e) => setCalcTimeOfDay(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500 font-medium"
+              className="ui-input text-xs font-medium"
             >
               <option value="06:30 AM">06:30 AM (Morning Inversion Peak)</option>
               <option value="08:00 AM">08:00 AM (Rush Hour Transit)</option>
@@ -250,40 +261,48 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
           <div className="flex items-end">
             <button
               type="button"
+              data-testid="calculate-exposure-btn"
               onClick={handleCalculateExposure}
-              disabled={calcLoading}
-              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs tracking-wider transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20"
+              disabled={calcLoading || resolvedPm25 === null}
+              className="w-full ui-btn-primary py-2.5 text-xs tracking-wider"
             >
               {calcLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
-              <span>Calculate Indicator</span>
+              <span>{calcLoading ? 'Calculating...' : 'Calculate Indicator'}</span>
             </button>
           </div>
         </div>
 
+        {calcError && (
+          <div role="alert" data-testid="exposure-calc-error" className="ui-badge-danger rounded-xl p-3 text-xs flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span>{calcError}</span>
+          </div>
+        )}
+
         {/* Calculation Result Card */}
         {calcResult && (
-          <div className="p-4 rounded-xl bg-slate-900/90 border border-emerald-500/40 space-y-3 text-xs animate-fadeIn">
+          <div data-testid="exposure-calc-result" className="ui-card-secondary border-brand p-4 space-y-3 text-xs animate-fadeIn">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3 rounded-lg bg-black/40 border border-slate-800">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Raw Concentration &times; Time</span>
-                <span className="text-xl font-black text-white font-mono">{calcResult.concentration_time_indicator}</span>
-                <span className="text-[10px] text-slate-500 ml-1">&mu;g&middot;h/m&sup3;</span>
+              <div className="p-3 rounded-lg bg-surface border border-token">
+                <span className="text-[11px] text-ink-secondary uppercase tracking-wider block">Raw Concentration &times; Time</span>
+                <span className="text-xl font-black text-ink font-mono">{calcResult.concentration_time_indicator}</span>
+                <span className="text-xs text-ink-secondary ml-1">&mu;g&middot;h/m&sup3;</span>
               </div>
 
-              <div className="p-3 rounded-lg bg-black/40 border border-slate-800">
-                <span className="text-[10px] text-emerald-400 uppercase tracking-wider font-bold block">Respiration-Adjusted Indicator</span>
-                <span className="text-xl font-black text-emerald-400 font-mono">{calcResult.activity_adjusted_indicator}</span>
-                <span className="text-[10px] text-emerald-500 ml-1">&mu;g&middot;h/m&sup3;</span>
+              <div className="p-3 rounded-lg ui-badge-good">
+                <span className="text-[11px] uppercase tracking-wider font-bold block">Respiration-Adjusted Indicator</span>
+                <span className="text-xl font-black font-mono">{calcResult.activity_adjusted_indicator}</span>
+                <span className="text-xs ml-1 font-medium">&mu;g&middot;h/m&sup3;</span>
               </div>
 
-              <div className="p-3 rounded-lg bg-black/40 border border-slate-800">
-                <span className="text-[10px] text-cyan-400 uppercase tracking-wider font-bold block">Optimal Cleaner Window</span>
-                <span className="text-xs font-semibold text-slate-200 block mt-1">{calcResult.alternative_window}</span>
+              <div className="p-3 rounded-lg bg-surface border border-token">
+                <span className="text-[11px] text-[var(--status-info-fg)] uppercase tracking-wider font-bold block">Optimal Cleaner Window</span>
+                <span className="text-xs font-semibold text-ink block mt-1">{calcResult.alternative_window}</span>
               </div>
             </div>
 
-            <p className="text-slate-300 text-[11px] leading-relaxed italic">
-              🔬 {calcResult.comparison_note}
+            <p className="text-ink-secondary text-xs leading-relaxed italic">
+              {calcResult.comparison_note}
             </p>
           </div>
         )}
@@ -291,12 +310,12 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
 
       {/* Flagship Section 2: Synchronized Time Slots Schedule */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Clock className="w-5 h-5 text-cyan-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-token pb-2">
+          <h3 className="text-base font-bold text-ink flex items-center gap-2">
+            <Clock className="w-5 h-5 text-brand shrink-0" />
             <span>Synchronized Diurnal Schedule & Action Tracking</span>
           </h3>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-ink-secondary">
             {routine?.dispersion_factor_summary}
           </span>
         </div>
@@ -313,43 +332,43 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
             return (
               <div
                 key={slot.slot_id}
-                className={`bg-[#0F1E36] border rounded-2xl p-5 sm:p-6 shadow-md transition space-y-3 ${
-                  isCompleted ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-slate-800 hover:border-slate-700'
+                className={`ui-card p-5 sm:p-6 transition space-y-3 ${
+                  isCompleted ? 'border-brand ring-1 ring-brand/30' : 'border-token'
                 }`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-token pb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-400">
+                    <div className="p-2 rounded-xl bg-surface-secondary border border-token text-brand shrink-0">
                       <IconComp className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="text-sm sm:text-base font-bold text-white">
+                      <h4 className="text-sm sm:text-base font-bold text-ink">
                         {language === 'hi' ? slot.time_window_hi : slot.time_window}
                       </h4>
-                      <span className="text-xs text-slate-400">{slot.expected_aqi_behavior}</span>
+                      <span className="text-xs text-ink-secondary">{slot.expected_aqi_behavior}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className={`text-xs font-bold px-3 py-1 rounded-full border ${badgeClass}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`text-xs font-bold px-3 py-1 rounded-full ${badgeClass}`}>
                       {slot.outdoor_suitability}
                     </span>
-                    <span className="text-xs text-slate-400 bg-slate-900 px-2.5 py-1 rounded-full border border-slate-800 font-medium">
+                    <span className="text-xs text-ink-secondary bg-surface-secondary px-2.5 py-1 rounded-full border border-token font-medium">
                       {slot.activity_type}
                     </span>
                   </div>
                 </div>
 
                 {/* Action Recommendation */}
-                <p className="text-sm text-slate-200 leading-relaxed font-medium">
+                <p className="text-sm text-ink leading-relaxed font-medium">
                   {language === 'hi' ? slot.recommendation_hi : slot.recommendation_en}
                 </p>
 
                 {/* Scientific Why / Atmospheric Inversion Explanation */}
-                <div className="bg-slate-900/80 border border-slate-800/80 rounded-xl p-3 text-xs text-slate-400 flex items-start gap-2.5">
-                  <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                <div className="ui-card-secondary p-3 text-xs text-ink-secondary flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-[var(--status-info-fg)] shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-slate-300 block mb-0.5">
+                    <span className="font-bold text-ink block mb-0.5">
                       {t.routine.whyTitle}:
                     </span>
                     <span>{slot.scientific_why}</span>
@@ -357,15 +376,15 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
                 </div>
 
                 {/* Interactive Action Tracking Row */}
-                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
+                <div className="pt-2 border-t border-token flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleActionStatusChange(slot.slot_id, isCompleted ? 'rescheduled' : 'completed')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition border ${
                         isCompleted
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          ? 'bg-brand text-brand-fg border-transparent'
+                          : 'bg-surface-secondary text-ink border-token hover:bg-surface-hover'
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
@@ -375,10 +394,10 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
                     <button
                       type="button"
                       onClick={() => handleActionStatusChange(slot.slot_id, 'skipped', 'Weather / Schedule conflict')}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition border ${
                         isSkipped
-                          ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                          : 'bg-slate-800/60 text-slate-400 hover:text-slate-200'
+                          ? 'ui-badge-warn'
+                          : 'bg-surface-secondary text-ink-secondary border-token hover:text-ink hover:bg-surface-hover'
                       }`}
                     >
                       <SkipForward className="w-3.5 h-3.5" />
@@ -387,7 +406,7 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
                   </div>
 
                   {trackedActions[actionKey] && (
-                    <span className="text-[10px] text-slate-500 font-mono">
+                    <span className="text-xs text-ink-secondary font-mono">
                       Logged {new Date(trackedActions[actionKey].updated_at).toLocaleTimeString('en-IN')}
                     </span>
                   )}
@@ -399,15 +418,15 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
       </div>
 
       {/* Flagship Section 3: Weather & AQI Qualified Sustainability Actions */}
-      <div className="bg-[#0F1E36] border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="ui-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-token pb-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-base font-bold text-white">
+            <Sparkles className="w-5 h-5 text-brand shrink-0" />
+            <h3 className="text-base font-bold text-ink">
               {language === 'hi' ? 'मौसम एवं एक्यूआई के अनुसार दैनिक हरित कदम' : 'Qualified Sustainability Actions (Weather & AQI Synchronized)'}
             </h3>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-[10px]">
+          <span className="ui-badge-good text-[11px] px-2.5 py-1 rounded-full font-mono font-semibold">
             {aqi === null
               ? 'Live AQI Unavailable'
               : aqi <= 200
@@ -418,12 +437,12 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           {/* Action 1: Mobility */}
-          <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-sky-400 font-bold">
-              <Bike className="w-4 h-4" />
+          <div className="ui-card-secondary p-4 space-y-2">
+            <div className="flex items-center gap-2 text-[var(--status-info-fg)] font-bold">
+              <Bike className="w-4 h-4 shrink-0" />
               <span>{isHi ? 'कम्यूट विकल्प' : 'Smart Commute Option'}</span>
             </div>
-            <p className="text-slate-300 text-[11px] leading-relaxed">
+            <p className="text-ink-secondary text-xs leading-relaxed">
               {aqi === null
                 ? (isHi ? 'इस शहर का लाइव AQI उपलब्ध नहीं होने से कस्टम कम्यूट सुझाव लंबित है।' : 'Live AQI telemetry unavailable for this city; check local roadside visibility before two-wheeler commute.')
                 : aqi <= 150
@@ -433,12 +452,12 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
           </div>
 
           {/* Action 2: Energy Conservation */}
-          <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-yellow-400 font-bold">
-              <Zap className="w-4 h-4" />
+          <div className="ui-card-secondary p-4 space-y-2">
+            <div className="flex items-center gap-2 text-[var(--status-warn-fg)] font-bold">
+              <Zap className="w-4 h-4 shrink-0" />
               <span>{isHi ? 'घरेलू ऊर्जा अनुकूलन' : 'Home Energy Efficiency'}</span>
             </div>
-            <p className="text-slate-300 text-[11px] leading-relaxed">
+            <p className="text-ink-secondary text-xs leading-relaxed">
               {isHi
                 ? 'रात को एसी 26°C पर रखें। स्टैंडबाय टीवी और कंप्यूटर अनप्लग करें — ~1.08 kWh प्रतिदिन बिजली बचेगी (BEE मानक)।'
                 : 'Maintain AC at 26°C tonight. Eliminate standby phantom power — saves ~1.08 kWh/day and avoids 0.77 kg CO2e (CEA Grid factor).'}
@@ -446,12 +465,12 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
           </div>
 
           {/* Action 3: Waste & Composting */}
-          <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-amber-400 font-bold">
-              <Flame className="w-4 h-4" />
+          <div className="ui-card-secondary p-4 space-y-2">
+            <div className="flex items-center gap-2 text-[var(--status-warn-fg)] font-bold">
+              <Flame className="w-4 h-4 shrink-0" />
               <span>{isHi ? 'कचरा एवं खाद प्रबंधन' : 'Zero Waste & Composting'}</span>
             </div>
-            <p className="text-slate-300 text-[11px] leading-relaxed">
+            <p className="text-ink-secondary text-xs leading-relaxed">
               {isHi
                 ? 'दोपहर 12 बजे से पहले गीले कचरे को कम्पोस्ट बिन में डालें। कभी भी सूखे पत्ते न जलाएं (10 किग्रा कचरा 120 ग्राम जहरीला PM2.5 छोड़ता है)।'
                 : 'Aerate household compost bin before noon. Never burn leaf piles — avoids 12g PM2.5 and 3.5g NOx per kg waste (CPCB benchmark).'}
@@ -462,13 +481,13 @@ export const DailyRoutine: React.FC<DailyRoutineProps> = ({ city, aqi, pm25 = nu
 
       {/* Severe Conditions Public Health Banner */}
       {aqi !== null && aqi > 250 && (
-        <div className="bg-rose-950/30 border border-rose-500/40 rounded-2xl p-4 flex items-start gap-3 text-xs text-rose-200">
-          <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div role="alert" className="ui-badge-danger rounded-2xl p-4 flex items-start gap-3 text-xs">
+          <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
-            <span className="font-bold block text-rose-300 mb-0.5">
+            <span className="font-bold block text-ink mb-0.5">
               Public Health Winter Smog Advisory (CPCB / GRAP Guidelines):
             </span>
-            <p className="text-rose-200/90 leading-relaxed text-[11px]">
+            <p className="text-ink-secondary leading-relaxed text-xs">
               Air Quality is in the Severe or High Poor category. Schools are advised to suspend all outdoor sports and physical morning drills. Sensitive household members should stay strictly in sealed rooms with air filtration.
             </p>
           </div>

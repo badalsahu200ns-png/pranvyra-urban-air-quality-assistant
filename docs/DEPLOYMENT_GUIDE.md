@@ -37,9 +37,15 @@ FEEDBACK_RECIPIENT_EMAIL=badalsahu200ns@gmail.com
 ```
 
 ### 1.2 Frontend Configuration (`frontend/.env`)
+See the dedicated [Google Maps Platform Setup Guide](file:///D:/PRANVYR/docs/GOOGLE_MAPS_SETUP.md) for Google Cloud Console setup, Cloud Billing, HTTP-referrer API key restrictions, and optional Map ID instructions.
 ```bash
 # Backend Gateway URL
 VITE_API_BASE_URL=http://localhost:8000
+
+# Google Maps JavaScript API (Browser Key Only — Restricted by HTTP Referrer & Maps JS API)
+VITE_GOOGLE_MAPS_API_KEY=
+# Optional Google Cloud Map ID (enables AdvancedMarkerElement; falls back to standard Marker when omitted)
+VITE_GOOGLE_MAPS_MAP_ID=
 
 # SECURITY NOTICE:
 # NEVER place GEMINI_API_KEY, ELEVENLABS_API_KEY, or any private credentials in this file.

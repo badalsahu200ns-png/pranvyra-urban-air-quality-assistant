@@ -7,6 +7,19 @@ export default {
   theme: {
     extend: {
       colors: {
+        app: 'var(--background)',
+        surface: 'var(--surface)',
+        'surface-secondary': 'var(--surface-secondary)',
+        'surface-hover': 'var(--surface-hover)',
+        ink: 'var(--text-primary)',
+        'ink-secondary': 'var(--text-secondary)',
+        'ink-muted': 'var(--text-muted)',
+        token: 'var(--border)',
+        brand: 'var(--brand-primary)',
+        'brand-secondary': 'var(--brand-secondary)',
+        'brand-fg': 'var(--brand-fg)',
+        accent: 'var(--accent)',
+        'accent-fg': 'var(--accent-fg)',
         navy: {
           900: '#0B132B',
           800: '#1C2541',

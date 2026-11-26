@@ -164,25 +164,26 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="theme-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
     >
-      <div className="relative w-full max-w-lg bg-[#0F1E36] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-lg bg-surface border border-token rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-[#0B132B]/80">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-token bg-surface-secondary">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <div className="p-2 rounded-xl ui-badge-good">
               <Palette className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="theme-modal-title" className="text-base font-bold text-slate-100">
+              <h2 id="theme-modal-title" className="text-base font-bold text-ink">
                 {t.title}
               </h2>
-              <p className="text-xs text-slate-400">{t.subtitle}</p>
+              <p className="text-xs text-ink-secondary">{t.subtitle}</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="p-1.5 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface-hover transition"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -190,35 +191,36 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-6 text-sm text-slate-300">
+        <div className="p-6 overflow-y-auto space-y-6 text-sm text-ink-secondary">
           {errorMessage && (
-            <div className="p-3 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-medium">
+            <div role="alert" className="p-3 rounded-lg ui-badge-danger text-xs font-medium">
               {errorMessage}
             </div>
           )}
 
           {successNotice && (
-            <div className="p-3 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-2">
-              <Check className="w-4 h-4" />
+            <div role="status" className="p-3 rounded-lg ui-badge-good text-xs font-semibold flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0" />
               <span>{t.applied}</span>
             </div>
           )}
 
           {/* Theme Mode Selector */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2.5">
+            <span className="block text-xs font-bold text-ink uppercase tracking-wider mb-2.5">
               {t.themeMode}
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-2.5">
               {modes.map((m) => (
                 <button
                   key={m.key}
                   type="button"
+                  aria-pressed={config.mode === m.key}
                   onClick={() => handleModeChange(m.key)}
-                  className={`flex items-center gap-2.5 p-3 rounded-xl border text-xs font-medium transition text-left ${
+                  className={`flex items-center gap-2.5 p-3 rounded-xl border text-xs font-semibold transition text-left ${
                     config.mode === m.key
-                      ? 'bg-slate-800 border-emerald-500 text-white shadow-md'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      ? 'bg-brand text-brand-fg border-transparent shadow-sm'
+                      : 'bg-surface-secondary border-token text-ink hover:bg-surface-hover'
                   }`}
                 >
                   {m.icon}
@@ -230,27 +232,28 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
 
           {/* Accent Color Picker */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2.5">
+            <span className="block text-xs font-bold text-ink uppercase tracking-wider mb-2.5">
               {t.accentColor}
-            </label>
+            </span>
             <div className="grid grid-cols-5 gap-2">
               {accentColors.map((acc) => (
                 <button
                   key={acc.key}
                   type="button"
+                  aria-pressed={config.accent === acc.key}
                   onClick={() => handleAccentChange(acc.key)}
                   title={acc.name}
                   className={`flex flex-col items-center justify-center p-2 rounded-xl border transition ${
                     config.accent === acc.key
-                      ? 'bg-slate-800 border-slate-500 ring-2 ring-offset-2 ring-offset-[#0F1E36] ' + acc.ring
-                      : 'bg-slate-900/50 border-slate-800 hover:border-slate-700'
+                      ? 'bg-surface-hover border-brand ring-2 ring-brand/40'
+                      : 'bg-surface-secondary border-token hover:bg-surface-hover'
                   }`}
                 >
                   <span
-                    className="w-5 h-5 rounded-full shadow-inner mb-1"
+                    className="w-5 h-5 rounded-full shadow-inner mb-1 border border-black/20"
                     style={{ backgroundColor: acc.hex }}
                   />
-                  <span className="text-[10px] text-slate-300 font-medium truncate max-w-full">
+                  <span className="text-[11px] text-ink font-medium truncate max-w-full">
                     {acc.key}
                   </span>
                 </button>
@@ -259,17 +262,17 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
           </div>
 
           {/* Custom Background Upload */}
-          <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-200 flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-emerald-400" />
+          <div className="p-4 rounded-xl bg-surface-secondary border border-token space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-brand" />
                 {t.customBg}
               </span>
               {config.customBgDataUrl && (
                 <button
                   type="button"
                   onClick={handleRemoveBackground}
-                  className="text-xs text-rose-400 hover:underline flex items-center gap-1"
+                  className="text-xs font-semibold text-[var(--status-danger-fg)] hover:underline flex items-center gap-1"
                 >
                   {t.removeBg}
                 </button>
@@ -288,14 +291,14 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
             {!config.customBgDataUrl ? (
               <label
                 htmlFor="bg-file-upload"
-                className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-700 hover:border-emerald-500/50 rounded-xl cursor-pointer bg-slate-800/40 hover:bg-slate-800/70 transition text-center"
+                className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-token hover:border-brand rounded-xl cursor-pointer bg-surface hover:bg-surface-hover transition text-center"
               >
-                <ImageIcon className="w-8 h-8 text-slate-500 mb-2" />
-                <span className="text-xs font-semibold text-slate-300">{t.uploadPrompt}</span>
-                <span className="text-[10px] text-slate-500 mt-1">PNG, JPG, WebP up to 4MB (saved locally)</span>
+                <ImageIcon className="w-8 h-8 text-ink-muted mb-2" />
+                <span className="text-xs font-semibold text-ink">{t.uploadPrompt}</span>
+                <span className="text-[11px] text-ink-secondary mt-1">PNG, JPG, WebP up to 4MB (saved locally)</span>
               </label>
             ) : (
-              <div className="relative rounded-xl overflow-hidden border border-slate-700 h-28 flex items-center justify-center">
+              <div className="relative rounded-xl overflow-hidden border border-token h-28 flex items-center justify-center bg-surface">
                 <img
                   src={config.customBgDataUrl}
                   alt="Custom wallpaper preview"
@@ -305,8 +308,8 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
                     opacity: config.bgOpacity,
                   }}
                 />
-                <div className="relative z-10 bg-black/60 px-3 py-1 rounded-full text-xs text-slate-200 font-medium flex items-center gap-1.5 backdrop-blur-sm">
-                  <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                <div className="relative z-10 bg-surface border border-token px-3 py-1 rounded-full text-xs text-ink font-medium flex items-center gap-1.5 shadow-sm">
+                  <Eye className="w-3.5 h-3.5 text-brand" />
                   <span>Wallpaper Live Preview</span>
                 </div>
               </div>
@@ -316,34 +319,36 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
             {config.customBgDataUrl && (
               <div className="space-y-3 pt-2">
                 <div>
-                  <div className="flex justify-between text-xs text-slate-400 mb-1">
-                    <span>{t.opacity}</span>
-                    <span className="text-emerald-400 font-mono">{Math.round(config.bgOpacity * 100)}%</span>
+                  <div className="flex justify-between text-xs text-ink-secondary mb-1">
+                    <label htmlFor="bg-opacity-range" className="font-medium text-ink">{t.opacity}</label>
+                    <span className="text-brand font-mono font-semibold">{Math.round(config.bgOpacity * 100)}%</span>
                   </div>
                   <input
+                    id="bg-opacity-range"
                     type="range"
                     min="0.05"
                     max="1.0"
                     step="0.05"
                     value={config.bgOpacity}
                     onChange={handleOpacityChange}
-                    className="w-full accent-emerald-500 cursor-pointer"
+                    className="w-full accent-[var(--brand-primary)] cursor-pointer"
                   />
                 </div>
 
                 <div>
-                  <div className="flex justify-between text-xs text-slate-400 mb-1">
-                    <span>{t.blur}</span>
-                    <span className="text-emerald-400 font-mono">{config.bgBlur}px</span>
+                  <div className="flex justify-between text-xs text-ink-secondary mb-1">
+                    <label htmlFor="bg-blur-range" className="font-medium text-ink">{t.blur}</label>
+                    <span className="text-brand font-mono font-semibold">{config.bgBlur}px</span>
                   </div>
                   <input
+                    id="bg-blur-range"
                     type="range"
                     min="0"
                     max="20"
                     step="1"
                     value={config.bgBlur}
                     onChange={handleBlurChange}
-                    className="w-full accent-emerald-500 cursor-pointer"
+                    className="w-full accent-[var(--brand-primary)] cursor-pointer"
                   />
                 </div>
               </div>
@@ -351,29 +356,32 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
           </div>
 
           {/* High Text Contrast Mode */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/50 border border-slate-800">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-secondary border border-token">
             <div>
-              <span className="text-xs font-bold text-slate-200 block">{t.highContrast}</span>
-              <span className="text-[11px] text-slate-400">{t.highContrastDesc}</span>
+              <label htmlFor="high-contrast-toggle" className="text-xs font-bold text-ink block cursor-pointer">
+                {t.highContrast}
+              </label>
+              <span className="text-xs text-ink-secondary">{t.highContrastDesc}</span>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input
+                id="high-contrast-toggle"
                 type="checkbox"
                 checked={config.highContrast}
                 onChange={handleContrastToggle}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+              <div className="w-10 h-5 bg-surface-hover border border-token peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-brand rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-token after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand"></div>
             </label>
           </div>
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-800 bg-[#0B132B]/80">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 border-t border-token bg-surface-secondary">
           <button
             type="button"
             onClick={handleReset}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="ui-btn-secondary text-xs px-3 py-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{t.resetTheme}</span>
@@ -382,14 +390,14 @@ export const ThemeAppearanceModal: React.FC<ThemeAppearanceModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition"
+              className="ui-btn-secondary text-xs px-3.5 py-1.5"
             >
               {translations[language].common.close}
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition shadow-md shadow-emerald-500/20"
+              className="ui-btn-primary text-xs px-4 py-1.5"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{t.saveChanges}</span>

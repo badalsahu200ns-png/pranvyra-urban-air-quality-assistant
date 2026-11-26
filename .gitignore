@@ -24,6 +24,12 @@ build/
 *.p12
 *.pfx
 
+# Local persistent runtime data
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
 # IDE & OS
 .vscode/
 .idea/

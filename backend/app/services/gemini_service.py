@@ -462,6 +462,7 @@ def build_expert_dynamic_response(
         ],
         "tool_calls_executed": list(tool_results.keys()) or ["get_air_quality", "get_weather"],
         "provider": "deterministic_cpcb_fallback",
+        "is_ai_generated": False,
     }
 
 
@@ -499,64 +500,82 @@ def ask_gemini_copilot(
 
     api_key = settings.GEMINI_API_KEY
     if api_key and len(api_key.strip()) > 10:
-        try:
-            model_name = settings.GEMINI_MODEL
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-            headers = {
-                "Content-Type": "application/json",
-                "x-goog-api-key": api_key.strip(),
-            }
+        configured_model = (settings.GEMINI_MODEL or "gemini-3-flash-preview").strip()
+        candidate_models = list(
+            dict.fromkeys([
+                configured_model,
+                "gemini-3-flash-preview",
+                "gemini-flash-latest",
+                "gemini-3.1-flash-lite",
+            ])
+        )
 
-            system_instruction = (
-                "You are PRANVYRA AI, an expert India-first Clean-Air Copilot. "
-                "Always respond in valid structured JSON adhering strictly to this schema: "
-                "{\"summary\": \"string\", \"language\": \"string\", \"recommendations\": [\"string\"], "
-                "\"explanation\": \"string\", \"confidence_and_limitations\": \"string\", \"sources\": [\"string\"]}. "
-                "Never invent environmental readings. Use the tool results provided. If a tool reports unavailable data, state that clearly. "
-                "Provide environmental advice, never clinical medical diagnosis."
-            )
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key.strip(),
+        }
 
-            user_content = (
-                f"User Prompt: {prompt}\n"
-                f"Requested Language: {language}\n"
-                f"Location: {loc}\n"
-                f"Tool Ground Truth Data: {json.dumps(tool_results)}"
-            )
+        system_instruction = (
+            "You are PRANVYRA AI, an expert India-first Clean-Air Copilot. "
+            "Always respond in valid structured JSON adhering strictly to this schema: "
+            "{\"summary\": \"string\", \"language\": \"string\", \"recommendations\": [\"string\"], "
+            "\"explanation\": \"string\", \"confidence_and_limitations\": \"string\", \"sources\": [\"string\"]}. "
+            "Never invent environmental readings. Use the tool results provided. If a tool reports unavailable data, state that clearly. "
+            "Provide environmental advice, never clinical medical diagnosis."
+        )
 
-            payload = {
-                "contents": [{"parts": [{"text": user_content}]}],
-                "systemInstruction": {"parts": [{"text": system_instruction}]},
-                "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
-            }
+        user_content = (
+            f"User Prompt: {prompt}\n"
+            f"Requested Language: {language}\n"
+            f"Location: {loc}\n"
+            f"Tool Ground Truth Data: {json.dumps(tool_results)}"
+        )
 
-            resp = requests.post(url, headers=headers, json=payload, timeout=4.0)
-            if resp.status_code == 200:
-                resp_json = resp.json()
-                candidates = resp_json.get("candidates", [])
-                if candidates:
-                    text_val = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                    parsed = json.loads(text_val)
-                    return {
-                        "summary": str(parsed.get("summary", "")),
-                        "language": language,
-                        "current_evidence": {
-                            "aqi": aq_res.get("aqi"),
-                            "category": aq_res.get("category"),
-                            "dominant_pollutant": aq_res.get("dominant_pollutant"),
-                            "location": aq_res.get("location", loc),
-                            "provenance": f"Google Gemini ({model_name}) over {aq_res.get('provenance', 'Tool Data')}",
-                        },
-                        "recommendations": [str(r) for r in (parsed.get("recommendations") or [])],
-                        "explanation": str(parsed.get("explanation", "")),
-                        "confidence_and_limitations": str(parsed.get("confidence_and_limitations", "Explained by Gemini from structured tool outputs.")),
-                        "sources": [str(s) for s in (parsed.get("sources") or ["CPCB NAQI", "Open-Meteo", "PRANVYRA Tools Engine"])],
-                        "tool_calls_executed": list(tool_results.keys()),
-                        "provider": "gemini_flash_copilot",
-                    }
-            else:
-                logger.warning("Gemini API returned HTTP %s; falling back to deterministic engine.", resp.status_code)
-        except Exception as exc:
-            logger.warning("Gemini API call failed (%s); falling back to deterministic engine.", exc)
+        payload = {
+            "contents": [{"parts": [{"text": user_content}]}],
+            "systemInstruction": {"parts": [{"text": system_instruction}]},
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
+        }
+
+        for model_name in candidate_models:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+                resp = requests.post(url, headers=headers, json=payload, timeout=12.0)
+                if resp.status_code == 200:
+                    resp_json = resp.json()
+                    candidates = resp_json.get("candidates", [])
+                    if candidates:
+                        text_val = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                        parsed = json.loads(text_val)
+                        return {
+                            "summary": str(parsed.get("summary", "")),
+                            "language": language,
+                            "current_evidence": {
+                                "aqi": aq_res.get("aqi"),
+                                "category": aq_res.get("category"),
+                                "dominant_pollutant": aq_res.get("dominant_pollutant"),
+                                "location": aq_res.get("location", loc),
+                                "provenance": f"Google Gemini ({model_name}) over {aq_res.get('provenance', 'Tool Data')}",
+                            },
+                            "recommendations": [str(r) for r in (parsed.get("recommendations") or [])],
+                            "explanation": str(parsed.get("explanation", "")),
+                            "confidence_and_limitations": str(parsed.get("confidence_and_limitations", "Explained by Gemini from structured tool outputs.")),
+                            "sources": [str(s) for s in (parsed.get("sources") or ["CPCB NAQI", "Open-Meteo", "PRANVYRA Tools Engine"])],
+                            "tool_calls_executed": list(tool_results.keys()),
+                            "provider": "gemini_flash_copilot",
+                            "is_ai_generated": True,
+                        }
+                elif resp.status_code in (404, 429, 503) and model_name != candidate_models[-1]:
+                    logger.warning("Gemini model '%s' returned HTTP %s; retrying fallback model.", model_name, resp.status_code)
+                    continue
+                else:
+                    logger.warning("Gemini API returned HTTP %s; falling back to deterministic engine.", resp.status_code)
+                    break
+            except Exception as exc:
+                logger.warning("Gemini API call failed (%s); falling back to deterministic engine.", exc)
+                if model_name != candidate_models[-1] and "timeout" in str(exc).lower():
+                    continue
+                break
 
     return build_expert_dynamic_response(prompt, language, context, tool_results)
 
@@ -640,5 +659,6 @@ def process_voice_turn(
         "current_evidence": copilot_result.get("current_evidence"),
         "language": language,
         "provider": copilot_result.get("provider", "deterministic_cpcb_fallback"),
+        "is_ai_generated": bool(copilot_result.get("is_ai_generated", False)),
         "tool_calls_executed": copilot_result.get("tool_calls_executed", [])
     }

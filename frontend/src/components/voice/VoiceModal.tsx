@@ -357,20 +357,20 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="voice-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-md animate-fadeIn"
     >
-      <div className="relative w-full max-w-2xl bg-[#0B1528] border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl bg-surface border border-token rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-[#0F1E36]">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-token bg-surface-secondary">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <div className="p-2.5 rounded-2xl ui-badge-good">
               <Radio className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <h2 id="voice-modal-title" className="text-lg font-bold text-white flex items-center gap-2">
+              <h2 id="voice-modal-title" className="text-lg font-bold text-ink flex items-center gap-2">
                 {t.voice.modalTitle}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-ink-secondary">
                 {t.voice.modalSubtitle}
               </p>
             </div>
@@ -379,18 +379,20 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
           <div className="flex items-center gap-2">
             {history.length > 0 && (
               <button
+                type="button"
                 onClick={handleClearConversation}
                 title={t.voice.clearConversation || 'Clear Conversation'}
-                className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1 text-xs"
+                className="p-1.5 text-ink-secondary hover:text-[var(--status-danger-fg)] rounded-lg hover:bg-surface-hover transition-colors flex items-center gap-1 text-xs font-medium"
               >
                 <Trash2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t.voice.clearConversation || 'Clear'}</span>
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
               aria-label="Close voice modal"
-              className="p-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-800 transition-colors"
+              className="p-2 text-ink-secondary hover:text-ink rounded-full hover:bg-surface-hover transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -398,25 +400,25 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
         </div>
 
         {/* Engine Status Bar & Language Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-2.5 bg-slate-900/90 border-b border-slate-800/80 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 relative">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-6 py-2.5 bg-surface-secondary border-b border-token text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-2 w-2 relative shrink-0">
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${
-                voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING' ? 'bg-emerald-400' :
-                voiceState === 'SPEAKING' ? 'bg-cyan-400' :
-                voiceState === 'THINKING' || voiceState === 'EXECUTING_TOOLS' ? 'bg-purple-400' :
-                voiceState === 'INTERRUPTED' ? 'bg-amber-400' :
-                voiceState === 'ERROR' ? 'bg-rose-400' : 'bg-slate-500'
+                voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING' ? 'bg-emerald-500' :
+                voiceState === 'SPEAKING' ? 'bg-cyan-500' :
+                voiceState === 'THINKING' || voiceState === 'EXECUTING_TOOLS' ? 'bg-purple-500' :
+                voiceState === 'INTERRUPTED' ? 'bg-amber-500' :
+                voiceState === 'ERROR' ? 'bg-rose-500' : 'bg-ink-muted'
               } opacity-75`} />
               <span className={`relative inline-flex rounded-full h-2 w-2 ${
                 voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING' ? 'bg-emerald-500' :
                 voiceState === 'SPEAKING' ? 'bg-cyan-500' :
                 voiceState === 'THINKING' || voiceState === 'EXECUTING_TOOLS' ? 'bg-purple-500' :
                 voiceState === 'INTERRUPTED' ? 'bg-amber-500' :
-                voiceState === 'ERROR' ? 'bg-rose-500' : 'bg-slate-400'
+                voiceState === 'ERROR' ? 'bg-rose-500' : 'bg-ink-muted'
               }`} />
             </span>
-            <span className="font-semibold text-slate-300">
+            <span className="font-semibold text-ink">
               {voiceState === 'LISTENING' && t.voice.stateListening}
               {voiceState === 'TRANSCRIBING' && t.voice.stateTranscribing}
               {voiceState === 'THINKING' && t.voice.stateThinking}
@@ -429,19 +431,20 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
               {voiceState === 'MUTED' && (language === 'hi' ? 'म्यूट' : 'Muted')}
               {voiceState === 'ERROR' && (language === 'hi' ? 'त्रुटि' : 'Error')}
             </span>
-            <span className="text-slate-500">|</span>
-            <span className="text-emerald-400 font-mono text-[11px] truncate max-w-[200px]">
+            <span className="text-ink-muted">|</span>
+            <span className="text-brand font-mono text-[11px] truncate max-w-[200px]">
               {providerMessage || t.voice.tier2}
             </span>
           </div>
 
           {/* Regional Indian Language Selector */}
           <div className="flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-slate-400" />
+            <Globe className="w-3.5 h-3.5 text-ink-secondary" />
             <select
+              aria-label="Voice assistant speech language"
               value={speechLang}
               onChange={(e) => setSpeechLang(e.target.value)}
-              className="bg-slate-800 text-slate-200 border border-slate-700 rounded-lg px-2 py-1 text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+              className="ui-input py-1 px-2 text-xs w-auto"
             >
               {Object.entries(REGIONAL_INDIAN_LANG_MAP).map(([code, info]) => (
                 <option key={code} value={code}>
@@ -452,15 +455,17 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
           </div>
         </div>
 
+        {/* Scrollable Middle Region (keeps controls footer visible without clipping) */}
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
         {/* Pre-permission Banner */}
         {micPermission === 'prompt' && voiceState === 'DISCONNECTED' && (
-          <div className="mx-6 mt-4 p-3 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-start gap-3">
-            <Info className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-300">
-              <p className="font-medium text-emerald-300 mb-0.5">
+          <div className="shrink-0 mx-6 mt-3 p-3 rounded-2xl ui-badge-good flex items-start gap-3">
+            <Info className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <p className="font-semibold text-ink mb-0.5">
                 {language === 'hi' ? 'माइक्रोफ़ोन अनुमति आवश्यकता' : 'Microphone Access Required'}
               </p>
-              <p className="text-slate-400 leading-relaxed">
+              <p className="text-ink-secondary leading-relaxed">
                 {t.voice.micPrePermission}
               </p>
             </div>
@@ -469,13 +474,13 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
         {/* Permission Denied Warning */}
         {micPermission === 'denied' && (
-          <div className="mx-6 mt-4 p-3 rounded-2xl bg-rose-950/40 border border-rose-500/30 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-300">
-              <p className="font-medium text-rose-300 mb-0.5">
+          <div role="alert" className="shrink-0 mx-6 mt-3 p-3 rounded-2xl ui-badge-danger flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <p className="font-semibold text-ink mb-0.5">
                 {language === 'hi' ? 'माइक्रोफ़ोन अनुमति अस्वीकृत' : 'Microphone Access Denied'}
               </p>
-              <p className="text-slate-400 leading-relaxed">
+              <p className="text-ink-secondary leading-relaxed">
                 {t.voice.permissionDenied}
               </p>
             </div>
@@ -483,7 +488,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
         )}
 
         {/* Futuristic Holographic AI Intelligence Core & Sound-Reactive Waveform */}
-        <div className="px-6 py-2 bg-gradient-to-b from-[#0B1528] to-[#0A1220] flex flex-col items-center justify-center">
+        <div className="px-6 py-1 bg-surface-secondary border-b border-token flex flex-col items-center justify-center shrink-0">
           <VoiceCoreVisual
             state={
               voiceState === 'LISTENING'
@@ -503,18 +508,19 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
         </div>
 
         {/* Live Conversation Transcript Display */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3 min-h-[160px] max-h-[300px]">
+        <div className="flex-1 min-h-[110px] overflow-y-auto px-6 py-3 space-y-3 bg-app">
           {history.length === 0 && !liveTranscript && (
-            <div className="text-center py-6 text-slate-400 text-xs space-y-3">
-              <p className="font-medium text-slate-300">
+            <div className="text-center py-6 text-ink-secondary text-xs space-y-3">
+              <p className="font-semibold text-ink">
                 {t.voice.samplePrompts}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {[t.voice.prompt1, t.voice.prompt2, t.voice.prompt3, t.voice.prompt4].map((prompt, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => executeConversationalTurn(prompt.replace(/"/g, ''))}
-                    className="px-3 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 text-emerald-300 text-xs rounded-full border border-slate-700/60 transition-colors"
+                    className="px-3 py-1.5 bg-surface hover:bg-surface-hover text-brand font-medium text-xs rounded-full border border-token transition-colors"
                   >
                     {prompt}
                   </button>
@@ -531,13 +537,13 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
                   msg.sender === 'user'
-                    ? 'bg-emerald-600 text-white rounded-br-none shadow-md shadow-emerald-600/20'
-                    : 'bg-slate-800/90 text-slate-100 rounded-bl-none border border-slate-700/70'
+                    ? 'bg-brand text-brand-fg rounded-br-none shadow-sm'
+                    : 'bg-surface text-ink rounded-bl-none border border-token shadow-sm'
                 }`}
               >
                 {msg.text}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 px-1">
+              <span className="text-[11px] text-ink-muted mt-1 px-1">
                 {msg.time}
               </span>
             </div>
@@ -546,10 +552,10 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
           {/* Current Live Transcription bubble */}
           {liveTranscript && (
             <div className="flex flex-col items-end animate-pulse">
-              <div className="max-w-[85%] rounded-2xl rounded-br-none px-4 py-2.5 text-sm bg-emerald-500/30 text-emerald-200 border border-emerald-500/40">
+              <div className="max-w-[85%] rounded-2xl rounded-br-none px-4 py-2.5 text-sm ui-badge-good">
                 {liveTranscript}
               </div>
-              <span className="text-[10px] text-emerald-400 mt-1 px-1">
+              <span className="text-[11px] text-brand mt-1 px-1">
                 {t.voice.listening}
               </span>
             </div>
@@ -557,11 +563,11 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
           {/* Processing Indicator */}
           {voiceState === 'PROCESSING' && (
-            <div className="flex items-center gap-2 text-xs text-slate-400 py-1">
+            <div className="flex items-center gap-2 text-xs text-ink-secondary py-1">
               <div className="flex gap-1">
-                <span className="h-1.5 w-1.5 bg-emerald-400 rounded-full animate-bounce" />
-                <span className="h-1.5 w-1.5 bg-teal-400 rounded-full animate-bounce [animation-delay:0.2s]" />
-                <span className="h-1.5 w-1.5 bg-cyan-400 rounded-full animate-bounce [animation-delay:0.4s]" />
+                <span className="h-1.5 w-1.5 bg-brand rounded-full animate-bounce" />
+                <span className="h-1.5 w-1.5 bg-brand-secondary rounded-full animate-bounce [animation-delay:0.2s]" />
+                <span className="h-1.5 w-1.5 bg-accent rounded-full animate-bounce [animation-delay:0.4s]" />
               </div>
               <span>{language === 'hi' ? 'जेमिनी कोपायलट विचार कर रहा है...' : 'Gemini Copilot reasoning over air telemetry...'}</span>
             </div>
@@ -569,26 +575,29 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
           <div ref={historyEndRef} />
         </div>
+        </div>
 
         {/* Controls Footer */}
-        <div className="p-4 sm:p-5 border-t border-slate-800 bg-[#0F1E36]/90 space-y-3">
+        <div className="p-4 sm:p-5 border-t border-token bg-surface-secondary space-y-3 shrink-0">
           {/* Main Action Bar */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Mic Toggle & Call Controls */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {voiceState === 'LISTENING' || voiceState === 'TRANSCRIBING' ? (
                 <button
+                  type="button"
                   onClick={stopListeningTurn}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-semibold rounded-full shadow-lg shadow-rose-500/30 transition-all scale-105 animate-pulse"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-full shadow-lg transition-all scale-105 animate-pulse"
                 >
                   <MicOff className="w-4 h-4" />
                   <span>{language === 'hi' ? 'बोलना बंद करें' : 'Done Speaking'}</span>
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={startListeningTurn}
                   disabled={voiceState === 'THINKING' || voiceState === 'EXECUTING_TOOLS'}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-semibold rounded-full shadow-lg shadow-emerald-500/25 transition-all transform hover:scale-105"
+                  className="ui-btn-primary px-6 py-2.5 rounded-full"
                 >
                   <Mic className="w-4 h-4" />
                   <span>{language === 'hi' ? 'बातचीत शुरू करें (Tap to Talk)' : 'Start Conversation'}</span>
@@ -598,9 +607,10 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
               {/* Stop Speaking / Interrupt Button */}
               {voiceState === 'SPEAKING' && (
                 <button
+                  type="button"
                   onClick={handleStopSpeaking}
                   title={t.voice.stopSpeaking}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-full text-xs font-medium transition-colors"
+                  className="ui-badge-warn flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold transition-colors"
                 >
                   <VolumeX className="w-3.5 h-3.5" />
                   <span>{t.voice.stopSpeaking}</span>
@@ -609,6 +619,7 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
               {/* Mute / Unmute Button */}
               <button
+                type="button"
                 onClick={() => {
                   if (voiceState === 'MUTED') {
                     setIsMuted(false);
@@ -622,8 +633,9 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
                   }
                 }}
                 title={isMuted ? t.voice.unmute : t.voice.mute}
+                aria-label={isMuted ? t.voice.unmute : t.voice.mute}
                 className={`p-2.5 rounded-full border transition-colors ${
-                  isMuted ? 'bg-amber-500/20 border-amber-500 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                  isMuted ? 'ui-badge-warn' : 'bg-surface border-token text-ink hover:bg-surface-hover'
                 }`}
               >
                 {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -631,19 +643,20 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
               {/* End Conversation Button */}
               <button
+                type="button"
                 onClick={cleanupSession}
                 title={t.voice.disconnect}
-                className="px-3 py-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 text-xs font-medium border border-slate-700 transition"
+                className="px-3 py-2 rounded-full bg-surface hover:bg-surface-hover text-ink-secondary hover:text-[var(--status-danger-fg)] text-xs font-medium border border-token transition"
               >
                 {t.voice.disconnect}
               </button>
             </div>
 
             {/* Context Badge */}
-            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700/60">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>{currentCity}</span>
-              <span className="text-slate-500">•</span>
+            <div className="hidden sm:flex items-center gap-2 text-xs text-ink-secondary bg-surface px-3 py-1.5 rounded-full border border-token">
+              <span className="w-2 h-2 rounded-full bg-brand" />
+              <span className="font-medium text-ink">{currentCity}</span>
+              <span className="text-ink-muted">•</span>
               <span>AQI {currentAqi} ({currentCategory})</span>
             </div>
           </div>
@@ -655,12 +668,13 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
               placeholder={t.voice.typeFallbackPlaceholder}
-              className="flex-1 bg-slate-900 border border-slate-700 text-slate-100 placeholder-slate-500 text-xs sm:text-sm rounded-full px-4 py-2.5 focus:outline-none focus:border-emerald-500 transition-colors"
+              aria-label={t.voice.typeFallbackPlaceholder}
+              className="ui-input rounded-full px-4 py-2.5 text-xs sm:text-sm"
             />
             <button
               type="submit"
               disabled={!textInput.trim() || voiceState === 'PROCESSING'}
-              className="p-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-full transition-colors shadow-md shadow-emerald-500/20"
+              className="p-2.5 bg-brand hover:bg-brand-secondary disabled:opacity-50 text-brand-fg rounded-full transition-colors shadow-sm shrink-0"
               aria-label="Send query"
             >
               <Send className="w-4 h-4" />

@@ -22,6 +22,5 @@ def chat_with_copilot(payload: CopilotChatRequest):
         language=payload.language,
         context=context_dict
     )
-    result.pop("provider", None)
 
     return CopilotChatResponse(**result)

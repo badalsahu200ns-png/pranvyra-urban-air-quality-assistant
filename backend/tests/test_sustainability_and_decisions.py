@@ -4,9 +4,12 @@ and Gemini Decisions API.
 """
 import sys
 import os
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from app.services.database import set_db_path_for_testing
 
 from app.api.green_impact import (
     simulate_sustainability_action_api,
@@ -47,6 +50,14 @@ from app.services.decisions_service import (
 
 
 class SustainabilityAndDecisionsTestSuite(unittest.TestCase):
+    def setUp(self):
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        set_db_path_for_testing(os.path.join(self._tmp_dir.name, "test_sust.db"))
+
+    def tearDown(self):
+        set_db_path_for_testing(None)
+        self._tmp_dir.cleanup()
+
     # ----------------------------------------------------
     # 1. Transport & Carpool Occupancy Allocation Tests
     # ----------------------------------------------------
@@ -285,7 +296,7 @@ class SustainabilityAndDecisionsTestSuite(unittest.TestCase):
             confidence_threshold=0.70
         )
         resp = evaluate_decision_endpoint(req)
-        self.assertIn(resp.model, ["deterministic-rules-v1", "gemini-decision-1"])
+        self.assertIn(resp.model, ["deterministic-rules-v1", "gemini-decision-1", "gemini-2.5-flash", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-3-flash-preview"])
         self.assertEqual(resp.status, "COMPLETED")
         self.assertGreater(len(resp.answers), 0)
 

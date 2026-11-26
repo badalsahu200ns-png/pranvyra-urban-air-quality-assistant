@@ -1,13 +1,15 @@
 import uuid
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any
 from fastapi import APIRouter, HTTPException
 from app.models.schemas import FeedbackRequest, FeedbackResponse
 from app.config import settings
+from app.services.database import insert_feedback_submission
 
 router = APIRouter(prefix="/api/feedback", tags=["Contact & Feedback"])
 
+# Deprecated in-memory list alias; records are durably persisted to SQLite.
 FEEDBACK_SUBMISSIONS_LOG: List[Dict[str, Any]] = []
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -17,7 +19,7 @@ EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 def submit_feedback(payload: FeedbackRequest):
     """
     Submits user feedback, performs strict 1,000-word validation,
-    generates an audit reference ID, and records destination delivery.
+    generates an audit reference ID, and durably persists it in SQLite.
     """
     username = payload.username.strip()
     email = payload.email.strip()
@@ -39,8 +41,8 @@ def submit_feedback(payload: FeedbackRequest):
             detail=f"Message exceeds the 1,000 words limit. Your message has {word_count} words."
         )
 
-    reference_id = f"FB-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
-    ts = datetime.utcnow().isoformat() + "Z"
+    reference_id = f"FB-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+    ts = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
     submission_record = {
         "reference_id": reference_id,
@@ -52,14 +54,15 @@ def submit_feedback(payload: FeedbackRequest):
         "word_count": word_count,
         "recipient_email": settings.FEEDBACK_RECIPIENT_EMAIL,
         "submitted_at": ts,
-        "delivery_status": "LOGGED_IN_MEMORY_QUEUE"
+        "delivery_status": "PERSISTED_IN_SQLITE_QUEUE"
     }
+    insert_feedback_submission(submission_record)
     FEEDBACK_SUBMISSIONS_LOG.append(submission_record)
 
     return FeedbackResponse(
         status="success",
         reference_id=reference_id,
-        message=f"Thank you, {username}! Your feedback has been recorded in the session review queue for {settings.FEEDBACK_RECIPIENT_EMAIL} (outbound SMTP email dispatch is not enabled in this local environment).",
+        message=f"Thank you, {username}! Your feedback has been saved in the local review queue for {settings.FEEDBACK_RECIPIENT_EMAIL} (outbound SMTP email dispatch is not enabled on this server).",
         recipient_email=settings.FEEDBACK_RECIPIENT_EMAIL,
         timestamp=ts
     )

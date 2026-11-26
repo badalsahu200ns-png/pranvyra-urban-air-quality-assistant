@@ -86,38 +86,38 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
   const weather = currentWeather?.current || currentWeather?.weather;
   const interaction = currentWeather?.interaction;
 
-  // Dispersion badge colors
+  // Dispersion badge colors using semantic status tokens
   const getDispersionBadge = (disp: string = 'Moderate') => {
     switch (disp.toLowerCase()) {
       case 'high':
-        return { bg: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40', text: 'High (Rapid Dilution)' };
+        return { bg: 'ui-badge-good', text: 'High (Rapid Dilution)' };
       case 'moderate':
-        return { bg: 'bg-amber-500/20 text-amber-400 border-amber-500/40', text: 'Moderate (Standard)' };
+        return { bg: 'ui-badge-warn', text: 'Moderate (Standard)' };
       case 'poor':
-        return { bg: 'bg-orange-500/20 text-orange-400 border-orange-500/40', text: 'Poor (Smog Accumulation)' };
+        return { bg: 'ui-badge-warn', text: 'Poor (Smog Accumulation)' };
       default:
-        return { bg: 'bg-red-500/20 text-red-400 border-red-500/40', text: 'Stagnant (Severe Inversion)' };
+        return { bg: 'ui-badge-danger', text: 'Stagnant (Severe Inversion)' };
     }
   };
 
   const getInversionBadge = (inv: string = 'Low') => {
     switch (inv.toLowerCase()) {
       case 'none':
-        return { bg: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40', text: 'None' };
+        return { bg: 'ui-badge-good', text: 'None' };
       case 'low':
-        return { bg: 'bg-blue-500/20 text-blue-400 border-blue-500/40', text: 'Low' };
+        return { bg: 'ui-badge-info', text: 'Low' };
       case 'moderate':
-        return { bg: 'bg-amber-500/20 text-amber-400 border-amber-500/40', text: 'Moderate' };
+        return { bg: 'ui-badge-warn', text: 'Moderate' };
       default:
-        return { bg: 'bg-red-500/20 text-red-400 border-red-500/40', text: 'Severe (Ground Trap)' };
+        return { bg: 'ui-badge-danger', text: 'Severe (Ground Trap)' };
     }
   };
 
   if (isLoading && !currentWeather) {
     return (
-      <div className="bg-[#0F1E36] border border-slate-800 rounded-3xl p-6 text-center animate-pulse">
-        <div className="flex items-center justify-center gap-2 text-slate-400 text-sm">
-          <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
+      <div className="ui-card text-center animate-pulse">
+        <div className="flex items-center justify-center gap-2 text-ink-secondary text-sm">
+          <RefreshCw className="w-4 h-4 animate-spin text-brand" />
           <span>{t.weather.loading}</span>
         </div>
       </div>
@@ -126,15 +126,15 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
 
   if (currentWeather?.status === 'unavailable' || !weather) {
     return (
-      <div className="bg-[#0F1E36] border border-amber-500/30 rounded-3xl p-6 shadow-xl space-y-3">
-        <div className="flex items-center justify-between gap-3">
+      <div className="ui-card space-y-3 border-[var(--status-warn-border)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+            <div className="p-2.5 rounded-2xl ui-badge-warn">
               <CloudSun className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">{t.weather.title} — {city}</h2>
-              <p className="text-xs text-amber-300">
+              <h2 className="text-base font-bold text-ink">{t.weather.title} — {city}</h2>
+              <p className="text-xs text-[var(--status-warn-fg)]">
                 {currentWeather?.error_detail || 'Live meteorological telemetry is currently unavailable.'}
               </p>
             </div>
@@ -142,7 +142,7 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
           <button
             type="button"
             onClick={loadAllWeatherData}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 flex items-center gap-1.5"
+            className="ui-btn-secondary text-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry</span>
@@ -156,54 +156,60 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
   const invInfo = getInversionBadge(interaction?.inversion_risk);
 
   return (
-    <div className="bg-[#0F1E36] border border-slate-800/90 rounded-3xl p-6 sm:p-7 shadow-xl space-y-6">
+    <div className="ui-card sm:p-7 shadow-xl space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-token pb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+          <div className="p-2.5 rounded-2xl ui-badge-warn">
             <CloudSun className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-ink flex flex-wrap items-center gap-2">
               <span>{t.weather.title}</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-slate-700 font-mono">
+              <span className="ui-badge-good text-xs px-2.5 py-0.5 rounded-full font-mono">
                 {city}
               </span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-ink-secondary mt-0.5">
               {t.weather.subtitle}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setSelectedView('hourly')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            aria-pressed={selectedView === 'hourly'}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
               selectedView === 'hourly'
-                ? 'bg-emerald-500 text-white shadow-md'
-                : 'bg-slate-800 text-slate-400 hover:text-white'
+                ? 'bg-brand text-brand-fg border-transparent shadow-sm'
+                : 'bg-surface-secondary border-token text-ink hover:bg-surface-hover'
             }`}
           >
             24h Hourly
           </button>
           <button
+            type="button"
             onClick={() => setSelectedView('daily')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+            aria-pressed={selectedView === 'daily'}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
               selectedView === 'daily'
-                ? 'bg-emerald-500 text-white shadow-md'
-                : 'bg-slate-800 text-slate-400 hover:text-white'
+                ? 'bg-brand text-brand-fg border-transparent shadow-sm'
+                : 'bg-surface-secondary border-token text-ink hover:bg-surface-hover'
             }`}
           >
             5-Day Outlook
           </button>
           <button
+            type="button"
             onClick={loadAllWeatherData}
             disabled={isLoading}
             title="Refresh weather"
-            className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition"
+            aria-label="Refresh weather"
+            className="p-2 rounded-xl bg-surface-secondary hover:bg-surface-hover text-ink-secondary hover:text-ink border border-token transition"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-brand' : ''}`} />
           </button>
         </div>
       </div>
@@ -212,97 +218,97 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
       {weather && (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {/* Temperature & Condition */}
-          <div className="col-span-2 sm:col-span-2 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+          <div className="col-span-2 sm:col-span-2 ui-card-secondary flex items-center justify-between gap-2">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-ink-secondary uppercase tracking-wider">
                 {t.weather.currentTemp}
               </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl sm:text-4xl font-black text-white font-['Plus_Jakarta_Sans',sans-serif]">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-3xl sm:text-4xl font-black text-ink font-['Plus_Jakarta_Sans',sans-serif] tabular-nums">
                   {weather.temperature_c.toFixed(1)}°
                 </span>
-                <span className="text-xs text-slate-400 font-medium">
-                  {t.weather.feelsLike}: <strong className="text-amber-300">{weather.apparent_temperature_c.toFixed(1)}°C</strong>
+                <span className="text-xs text-ink-secondary font-medium">
+                  {t.weather.feelsLike}: <strong className="text-[var(--status-warn-fg)]">{weather.apparent_temperature_c.toFixed(1)}°C</strong>
                 </span>
               </div>
-              <div className="text-xs font-semibold text-emerald-400">
+              <div className="text-xs font-semibold text-brand">
                 {language === 'hi' ? weather.weather_condition_hi : weather.weather_condition}
               </div>
             </div>
-            <div className="text-right space-y-1 font-mono text-[11px] text-slate-400">
-              <div>H: <span className="text-rose-400 font-bold">{weather.temp_max_c.toFixed(0)}°</span></div>
-              <div>L: <span className="text-cyan-400 font-bold">{weather.temp_min_c.toFixed(0)}°</span></div>
+            <div className="text-right space-y-1 font-mono text-xs text-ink-secondary shrink-0">
+              <div>H: <span className="text-[var(--status-danger-fg)] font-bold">{weather.temp_max_c.toFixed(0)}°</span></div>
+              <div>L: <span className="text-[var(--status-info-fg)] font-bold">{weather.temp_min_c.toFixed(0)}°</span></div>
             </div>
           </div>
 
           {/* Relative Humidity */}
-          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <Droplets className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="ui-card-secondary p-3.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
+              <Droplets className="w-3.5 h-3.5 text-[var(--status-info-fg)] shrink-0" />
               <span className="font-semibold">{t.weather.humidity}</span>
             </div>
-            <div className="text-xl font-bold text-white">
+            <div className="text-xl font-bold text-ink tabular-nums">
               {weather.relative_humidity}%
             </div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-[11px] text-ink-secondary">
               {weather.relative_humidity > 70 ? 'Moisture haze potential' : 'Comfortable'}
             </div>
           </div>
 
           {/* Wind Speed & Direction */}
-          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <Wind className="w-3.5 h-3.5 text-emerald-400" />
+          <div className="ui-card-secondary p-3.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
+              <Wind className="w-3.5 h-3.5 text-brand shrink-0" />
               <span className="font-semibold">{t.weather.windSpeed}</span>
             </div>
-            <div className="text-xl font-bold text-white">
-              {weather.wind_speed_kmh.toFixed(1)} <span className="text-xs font-normal text-slate-400">km/h</span>
+            <div className="text-xl font-bold text-ink tabular-nums">
+              {weather.wind_speed_kmh.toFixed(1)} <span className="text-xs font-normal text-ink-secondary">km/h</span>
             </div>
-            <div className="text-[10px] text-slate-400 flex items-center gap-1">
-              <Compass className="w-3 h-3 text-slate-500" />
+            <div className="text-[11px] text-ink-secondary flex items-center gap-1">
+              <Compass className="w-3 h-3 text-ink-muted" />
               <span>{weather.wind_direction_deg}° Direction</span>
             </div>
           </div>
 
           {/* Rain Probability */}
-          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <CloudRain className="w-3.5 h-3.5 text-blue-400" />
+          <div className="ui-card-secondary p-3.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
+              <CloudRain className="w-3.5 h-3.5 text-[var(--status-info-fg)] shrink-0" />
               <span className="font-semibold">{t.weather.rainProbability}</span>
             </div>
-            <div className="text-xl font-bold text-white">
+            <div className="text-xl font-bold text-ink tabular-nums">
               {weather.precipitation_probability}%
             </div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-[11px] text-ink-secondary">
               {weather.precipitation_mm > 0 ? `${weather.precipitation_mm} mm expected` : 'Zero rainfall'}
             </div>
           </div>
 
           {/* Sunrise / Sunset */}
-          <div className="col-span-2 sm:col-span-1 bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400 font-semibold">
-              <Sunrise className="w-3.5 h-3.5 text-amber-400" />
+          <div className="col-span-2 sm:col-span-1 ui-card-secondary p-3.5 space-y-1">
+            <div className="flex items-center gap-1 text-[11px] text-ink-secondary font-semibold">
+              <Sunrise className="w-3.5 h-3.5 text-[var(--status-warn-fg)] shrink-0" />
               <span>Solar Cycle</span>
             </div>
-            <div className="text-xs font-mono text-white flex items-center justify-between pt-0.5">
+            <div className="text-xs font-mono text-ink flex items-center justify-between pt-0.5">
               <span>↑ {weather.sunrise}</span>
               <span>↓ {weather.sunset}</span>
             </div>
-            <div className="text-[10px] text-slate-500">
+            <div className="text-[11px] text-ink-secondary">
               Convective lift window
             </div>
           </div>
 
           {/* UV Index */}
-          <div className="col-span-2 sm:col-span-1 bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <Sun className="w-3.5 h-3.5 text-yellow-400" />
+          <div className="col-span-2 sm:col-span-1 ui-card-secondary p-3.5 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
+              <Sun className="w-3.5 h-3.5 text-[var(--status-warn-fg)] shrink-0" />
               <span className="font-semibold">{t.weather.uvIndex}</span>
             </div>
-            <div className="text-xl font-bold text-white">
+            <div className="text-xl font-bold text-ink tabular-nums">
               {weather.uv_index != null ? weather.uv_index.toFixed(1) : '--'}
             </div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-[11px] text-ink-secondary">
               {weather.uv_index != null ? (weather.uv_index > 6 ? 'High solar exposure' : 'Moderate') : 'Unavailable'}
             </div>
           </div>
@@ -310,21 +316,21 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
       )}
 
       {/* Visual Graphs / Forecast Section */}
-      <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 sm:p-5">
+      <div className="ui-card-secondary p-4 sm:p-5">
         {selectedView === 'hourly' && hourlyWeather && hourlyWeather.hourly.length > 0 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <h3 className="font-bold text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-400" />
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <h3 className="font-bold text-ink flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-brand shrink-0" />
                 <span>{t.weather.hourlyTitle}</span>
               </h3>
-              <div className="flex items-center gap-4 text-slate-400 text-[11px]">
+              <div className="flex items-center gap-4 text-ink-secondary text-[11px] font-medium">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
                   <span>Temp (°C)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block" />
                   <span>Rain Prob (%)</span>
                 </div>
               </div>
@@ -346,13 +352,14 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
                       <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="hour_label" stroke="#64748B" fontSize={10} tickLine={false} />
-                  <YAxis stroke="#64748B" fontSize={10} domain={['auto', 'auto']} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--grid-line)" />
+                  <XAxis dataKey="hour_label" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
+                  <YAxis stroke="var(--chart-axis)" fontSize={11} domain={['auto', 'auto']} tickLine={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0B132B',
-                      borderColor: '#334155',
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--border)',
+                      color: 'var(--text-primary)',
                       borderRadius: '0.75rem',
                       fontSize: '12px',
                     }}
@@ -385,28 +392,28 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
 
         {selectedView === 'daily' && forecastWeather && (
           <div className="space-y-3">
-            <h3 className="font-bold text-white text-xs flex items-center gap-2">
-              <Sun className="w-4 h-4 text-amber-400" />
+            <h3 className="font-bold text-ink text-xs flex items-center gap-2">
+              <Sun className="w-4 h-4 text-[var(--status-warn-fg)]" />
               <span>{t.weather.dailyTitle}</span>
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {forecastWeather.daily.map((day) => (
                 <div
                   key={day.date}
-                  className="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center space-y-1.5"
+                  className="bg-surface border border-token rounded-xl p-3 text-center space-y-1.5"
                 >
-                  <span className="text-xs font-bold text-slate-300 block">{day.day_label}</span>
-                  <span className="text-[10px] text-slate-500 font-mono block">{day.date.slice(5)}</span>
-                  <div className="text-sm font-semibold text-emerald-400 py-1">
+                  <span className="text-xs font-bold text-ink block">{day.day_label}</span>
+                  <span className="text-[11px] text-ink-muted font-mono block">{day.date.slice(5)}</span>
+                  <div className="text-sm font-semibold text-brand py-1">
                     {language === 'hi' ? (day.weather_condition_hi || day.weather_condition) : day.weather_condition}
                   </div>
-                  <div className="text-xs font-mono flex items-center justify-center gap-2 text-white">
-                    <span className="text-rose-400 font-bold">{day.temp_max_c.toFixed(0)}°</span>
-                    <span className="text-slate-600">/</span>
-                    <span className="text-cyan-400 font-bold">{day.temp_min_c.toFixed(0)}°</span>
+                  <div className="text-xs font-mono flex items-center justify-center gap-2 text-ink">
+                    <span className="text-[var(--status-danger-fg)] font-bold">{day.temp_max_c.toFixed(0)}°</span>
+                    <span className="text-ink-muted">/</span>
+                    <span className="text-[var(--status-info-fg)] font-bold">{day.temp_min_c.toFixed(0)}°</span>
                   </div>
-                  <div className="text-[10px] text-blue-400 pt-0.5">
-                    💧 {day.precipitation_probability_max}% rain
+                  <div className="text-[11px] text-[var(--status-info-fg)] font-medium pt-0.5">
+                    {day.precipitation_probability_max}% rain
                   </div>
                 </div>
               ))}
@@ -417,45 +424,45 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
 
       {/* Atmospheric Science & Pollution Correlation Panel */}
       {interaction && (
-        <div className="bg-[#0B132B] border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+        <div className="ui-card-secondary p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-brand" />
               <span>{t.weather.interactionTitle}</span>
             </h3>
-            <span className="text-[10px] text-slate-500 font-mono">Atmospheric Physics Engine</span>
+            <span className="text-[11px] text-ink-secondary font-mono">Atmospheric Physics Engine</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="bg-slate-900/90 rounded-xl p-3 border border-slate-800 space-y-1">
-              <span className="text-[11px] text-slate-400 block">{t.weather.dispersionPotential}</span>
-              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${dispInfo.bg}`}>
+            <div className="bg-surface rounded-xl p-3 border border-token space-y-1.5">
+              <span className="text-[11px] text-ink-secondary block">{t.weather.dispersionPotential}</span>
+              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${dispInfo.bg}`}>
                 {dispInfo.text}
               </span>
             </div>
 
-            <div className="bg-slate-900/90 rounded-xl p-3 border border-slate-800 space-y-1">
-              <span className="text-[11px] text-slate-400 block">{t.weather.inversionRisk}</span>
-              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${invInfo.bg}`}>
+            <div className="bg-surface rounded-xl p-3 border border-token space-y-1.5">
+              <span className="text-[11px] text-ink-secondary block">{t.weather.inversionRisk}</span>
+              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${invInfo.bg}`}>
                 {invInfo.text}
               </span>
             </div>
 
-            <div className="bg-slate-900/90 rounded-xl p-3 border border-slate-800 space-y-1">
-              <span className="text-[11px] text-slate-400 block">{t.weather.rainWashout}</span>
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/40">
+            <div className="bg-surface rounded-xl p-3 border border-token space-y-1.5">
+              <span className="text-[11px] text-ink-secondary block">{t.weather.rainWashout}</span>
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ui-badge-info">
                 {interaction.rain_washout_effect}
               </span>
             </div>
           </div>
 
-          <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800/80 text-xs text-slate-300 leading-relaxed flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+          <div className="bg-surface rounded-xl p-3.5 border border-token text-xs text-ink-secondary leading-relaxed flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-[var(--status-info-fg)] shrink-0 mt-0.5" />
             <div>
-              <p className="font-medium text-slate-200">
+              <p className="font-medium text-ink">
                 {language === 'hi' ? interaction.summary_hi : interaction.summary_en}
               </p>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-xs text-ink-secondary mt-1">
                 {interaction.humidity_impact}
               </p>
             </div>
@@ -464,7 +471,7 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
       )}
 
       {/* Data Provenance Footer */}
-      <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary font-mono pt-1">
         <span>Source: {currentWeather?.source || 'Open-Meteo Weather Forecast API'}</span>
         <span>Updated: {currentWeather?.timestamp ? new Date(currentWeather.timestamp).toLocaleTimeString() : 'Recent'}</span>
       </div>

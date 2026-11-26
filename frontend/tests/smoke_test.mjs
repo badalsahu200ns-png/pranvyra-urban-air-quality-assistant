@@ -41,20 +41,31 @@ assert(!appContent.includes('AuthWall'), 'No authentication walls allowed');
 assert(appContent.includes('OverviewDashboard'), 'Dashboard must render directly on load');
 console.log('✓ PASS: Test 13 - Instant zero-auth access confirmed');
 
-// Test 4: Secret scan on production bundle
+// Test 4: Secret scan on production bundle (allows only restricted client-side Maps key configured in frontend/.env)
+const frontendEnvPath = path.resolve(__dirname, '../.env');
+let configuredMapsKey = '';
+if (fs.existsSync(frontendEnvPath)) {
+  const envMatch = fs.readFileSync(frontendEnvPath, 'utf8').match(/^VITE_GOOGLE_MAPS_API_KEY=(.+)$/m);
+  if (envMatch && envMatch[1]) {
+    configuredMapsKey = envMatch[1].trim();
+  }
+}
 const distAssetsDir = path.resolve(__dirname, '../dist/assets');
 if (fs.existsSync(distAssetsDir)) {
   const jsFiles = fs.readdirSync(distAssetsDir).filter(f => f.endsWith('.js'));
   assert(jsFiles.length > 0, 'Production JS bundle must exist');
   for (const jsFile of jsFiles) {
     const bundleText = fs.readFileSync(path.join(distAssetsDir, jsFile), 'utf8');
-    assert(!bundleText.includes('GEMINI_API_KEY'), `Secret GEMINI_API_KEY found in ${jsFile}`);
-    assert(!bundleText.includes('AIzaSy'), `Google API key prefix found in ${jsFile}`);
-    assert(!bundleText.includes('AQ.Ab8RN'), `Gemini API key secret found in ${jsFile}`);
-    assert(!bundleText.includes('ELEVENLABS_API_KEY'), `Secret ELEVENLABS_API_KEY found in ${jsFile}`);
-    assert(!bundleText.includes('sk_69600'), `ElevenLabs API key secret found in ${jsFile}`);
+    const scrubbedBundle = configuredMapsKey
+      ? bundleText.split(configuredMapsKey).join('__EXPECTED_CLIENT_MAPS_KEY__')
+      : bundleText;
+    assert(!scrubbedBundle.includes('GEMINI_API_KEY'), `Secret GEMINI_API_KEY found in ${jsFile}`);
+    assert(!scrubbedBundle.includes('AIzaSy'), `Unexpected Google API key prefix found in ${jsFile}`);
+    assert(!scrubbedBundle.includes('AQ.Ab8RN'), `Gemini API key secret found in ${jsFile}`);
+    assert(!scrubbedBundle.includes('ELEVENLABS_API_KEY'), `Secret ELEVENLABS_API_KEY found in ${jsFile}`);
+    assert(!scrubbedBundle.includes('sk_69600'), `ElevenLabs API key secret found in ${jsFile}`);
   }
-  console.log('✓ PASS: Test 14 - Zero secrets or API keys leaked into frontend bundles');
+  console.log('✓ PASS: Test 14 - Zero private backend secrets leaked into frontend bundles');
 }
 
 // Test 5: Mobile viewport metadata
@@ -214,6 +225,7 @@ assert(dailyRoutineContent.includes('calculatePersonalExposure'), 'calculatePers
 assert(dailyRoutineContent.includes('concentration_time_indicator'), 'Concentration-time indicator must be displayed');
 assert(dailyRoutineContent.includes('activity_adjusted_indicator'), 'Respiration-adjusted indicator must be displayed');
 assert(dailyRoutineContent.includes('handleActionStatusChange'), 'Action tracking (complete/skip) must be handled');
+assert(dailyRoutineContent.includes('exposure-calc-error') && dailyRoutineContent.includes('calcError'), 'Exposure calculator must surface API error state cleanly');
 console.log('✓ PASS: Phase 6 - AI Daily Life Planner & Personal Exposure Intelligence verified');
 
 // Test 18: Exposure-Aware Route Planner
@@ -276,4 +288,22 @@ for (const asset of expectedAssets) {
 }
 console.log('✓ PASS: Phase 7 - All 8 WebP visual assets verified in public/assets/pranvyra/');
 
-console.log('\n--- ALL AUTOMATED FRONTEND TESTS PASSED (22/22) ---');
+// Test 23: P0-B Google Maps replacement & explicit avatar preferences
+const gmapProviderPath = path.resolve(__dirname, '../src/components/map/GoogleMapProvider.tsx');
+const gmapCompPath = path.resolve(__dirname, '../src/components/map/GoogleAirQualityMap.tsx');
+const liveMapPath = path.resolve(__dirname, '../src/components/map/LiveMapView.tsx');
+assert(fs.existsSync(gmapProviderPath), 'GoogleMapProvider component must exist');
+assert(fs.existsSync(gmapCompPath), 'GoogleAirQualityMap component must exist');
+assert(fs.existsSync(liveMapPath), 'LiveMapView component must exist');
+const gmapProviderContent = fs.readFileSync(gmapProviderPath, 'utf8');
+const gmapCompContent = fs.readFileSync(gmapCompPath, 'utf8');
+assert(gmapProviderContent.includes('VITE_GOOGLE_MAPS_API_KEY') && gmapProviderContent.includes('VITE_GOOGLE_MAPS_MAP_ID'), 'GoogleMapProvider must read restricted browser API key and Map ID env vars');
+assert(gmapProviderContent.includes('missing_key') && gmapProviderContent.includes('auth_error') && gmapProviderContent.includes('load_error') && gmapProviderContent.includes('gm_authFailure'), 'GoogleMapProvider must handle loading, missing_key, auth_error, and load_error states');
+assert(gmapCompContent.includes('AdvancedMarkerElement') && gmapCompContent.includes('gmaps.Marker'), 'GoogleAirQualityMap must support Map ID AdvancedMarkerElement and standard Marker fallback');
+const liveMapContent = fs.readFileSync(liveMapPath, 'utf8');
+assert(liveMapContent.includes('neutral') && liveMapContent.includes('male') && liveMapContent.includes('female'), 'Explicit neutral/male/female avatar preferences must exist');
+assert(liveMapContent.includes('Share My Location'), 'Geolocation consent control must exist');
+assert(storageContent.includes('loadMapAvatarPreference') && storageContent.includes('saveMapAvatarPreference'), 'Map avatar persistence must exist');
+console.log('✓ PASS: P0-B - Google Maps integration, consent & avatar preferences verified');
+
+console.log('\n--- ALL AUTOMATED FRONTEND TESTS PASSED (23/23) ---');

@@ -1,3 +1,6 @@
+import math
+import os
+import re
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any
 
@@ -291,14 +294,32 @@ class CopilotChatResponse(BaseModel):
     confidence_and_limitations: str
     sources: List[str] = []
     tool_calls_executed: List[str] = []
+    provider: Optional[str] = None
+    is_ai_generated: Optional[bool] = None
 
 # Community Action
+_IMAGE_DATA_URI_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$", re.IGNORECASE)
+_EVIDENCE_DATA_URI_RE = re.compile(r"^data:(image/(png|jpeg|jpg|webp)|application/pdf);base64,[A-Za-z0-9+/=\s]+$", re.IGNORECASE)
+
+
 class CommunityReportRequest(BaseModel):
-    city: str
-    locality: str
-    hazard_type: str = "waste_burning" # waste_burning, industrial_smoke, road_dust_hotspot, crop_residue
-    description: str
-    photo_base64: Optional[str] = None
+    city: str = Field(..., min_length=1, max_length=100)
+    locality: str = Field(..., min_length=1, max_length=150)
+    hazard_type: str = Field("waste_burning", min_length=2, max_length=60)
+    description: str = Field(..., min_length=3, max_length=2000)
+    photo_base64: Optional[str] = Field(None, max_length=2_800_000)
+
+    @field_validator("photo_base64")
+    @classmethod
+    def validate_photo_base64(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        trimmed = v.strip()
+        if len(trimmed) > 2_800_000:
+            raise ValueError("Uploaded image exceeds 2 MB maximum size limit.")
+        if not _IMAGE_DATA_URI_RE.match(trimmed):
+            raise ValueError("photo_base64 must be a valid base64 PNG, JPEG, or WebP image data URI.")
+        return trimmed
 
 class CommunityReportResponse(BaseModel):
     report_id: str
@@ -383,6 +404,7 @@ class VoiceQueryResponse(BaseModel):
     current_evidence: Optional[CopilotEvidence] = None
     language: str = "en"
     provider: str = "gemini_flash_copilot"
+    is_ai_generated: Optional[bool] = None
     audio_base64: Optional[str] = None
 
 
@@ -624,24 +646,38 @@ class ParameterEvaluation(BaseModel):
 
 
 class IndoorSensorReadingRequest(BaseModel):
-    room_id: str
-    room_name: str
-    device_id: Optional[str] = None
-    timestamp: str
-    co2_ppm: Optional[float] = None
-    pm25_ugm3: Optional[float] = None
-    pm10_ugm3: Optional[float] = None
-    temperature_c: Optional[float] = None
-    relative_humidity_pct: Optional[float] = None
-    voc_index: Optional[float] = None
-    voc_measurement_type: Optional[str] = None
-    source: str = "MANUAL_ENTRY"  # MANUAL_ENTRY, CSV_UPLOAD, HTTP_JSON_SENSOR, USER_REPORTED_ESTIMATE
-    sensor_model: Optional[str] = None
-    calibration_status: Optional[str] = None
-    measurement_quality: Optional[str] = None
-    photo_url: Optional[str] = None
+    room_id: str = Field(..., min_length=1, max_length=100)
+    room_name: str = Field(..., min_length=1, max_length=120)
+    device_id: Optional[str] = Field(None, max_length=100)
+    timestamp: str = Field(..., min_length=4, max_length=64)
+    co2_ppm: Optional[float] = Field(None, ge=0.0, le=50000.0)
+    pm25_ugm3: Optional[float] = Field(None, ge=0.0, le=5000.0)
+    pm10_ugm3: Optional[float] = Field(None, ge=0.0, le=10000.0)
+    temperature_c: Optional[float] = Field(None, ge=-30.0, le=70.0)
+    relative_humidity_pct: Optional[float] = Field(None, ge=0.0, le=100.0)
+    voc_index: Optional[float] = Field(None, ge=0.0, le=5000.0)
+    voc_measurement_type: Optional[str] = Field(None, max_length=64)
+    source: str = Field("MANUAL_ENTRY", max_length=64)
+    sensor_model: Optional[str] = Field(None, max_length=100)
+    calibration_status: Optional[str] = Field(None, max_length=64)
+    measurement_quality: Optional[str] = Field(None, max_length=64)
+    photo_url: Optional[str] = Field(None, max_length=2_800_000)
     photo_observations: Optional[List[str]] = None
     user_reported_conditions: Optional[List[str]] = None
+
+    @field_validator(
+        "co2_ppm",
+        "pm25_ugm3",
+        "pm10_ugm3",
+        "temperature_c",
+        "relative_humidity_pct",
+        "voc_index",
+    )
+    @classmethod
+    def ensure_finite_sensor_reading(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and not math.isfinite(v):
+            raise ValueError("Sensor reading must be a finite number.")
+        return v
 
 
 class RoomActionItem(BaseModel):
@@ -783,6 +819,7 @@ class DecisionsResponse(BaseModel):
     answers: List[DecisionAnswer]
     timestamp: str
     provenance: str
+    is_ai_generated: Optional[bool] = None
 
 
 # ====================================================
@@ -885,14 +922,36 @@ class SustainabilityCompleteRequest(BaseModel):
 
 
 class EvidenceSubmissionRequest(BaseModel):
-    action_id: str
-    evidence_type: str  # photo_receipt, transit_ticket, utility_bill, photo_compost, odometer_reading
-    evidence_title: str
-    evidence_notes: Optional[str] = None
-    file_name: Optional[str] = None
-    file_size_kb: Optional[int] = None
-    file_base64: Optional[str] = None  # optional inline receipt/photo data
-    timestamp: Optional[str] = None
+    action_id: str = Field(..., min_length=2, max_length=64)
+    evidence_type: str = Field(..., min_length=2, max_length=64)
+    evidence_title: str = Field(..., min_length=2, max_length=200)
+    evidence_notes: Optional[str] = Field(None, max_length=2000)
+    file_name: Optional[str] = Field(None, max_length=255)
+    file_size_kb: Optional[int] = Field(None, ge=1, le=10240)
+    file_base64: Optional[str] = Field(None, max_length=2_800_000)
+    timestamp: Optional[str] = Field(None, max_length=64)
+
+    @field_validator("file_name")
+    @classmethod
+    def sanitize_file_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = os.path.basename(v.strip())
+        if not cleaned:
+            raise ValueError("Evidence filename cannot be empty.")
+        return cleaned
+
+    @field_validator("file_base64")
+    @classmethod
+    def validate_evidence_file_base64(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        trimmed = v.strip()
+        if len(trimmed) > 2_800_000:
+            raise ValueError("Uploaded evidence payload exceeds 2 MB base64 limit.")
+        if not _EVIDENCE_DATA_URI_RE.match(trimmed):
+            raise ValueError("file_base64 must be a valid base64 PNG, JPEG, WebP, or PDF data URI.")
+        return trimmed
 
 
 class EvidenceVerificationRecord(BaseModel):

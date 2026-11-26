@@ -6,7 +6,7 @@ and deterministic CPCB domain intelligence.
 import requests
 from datetime import datetime
 from typing import Optional, Dict, Any
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from app.config import settings
 from app.models.schemas import (
     VoiceSessionResponse,
@@ -26,18 +26,35 @@ from app.services.gemini_service import (
 )
 from app.services.open_meteo import LocationResolutionError, geocode_indian_city, fetch_live_air_quality_data
 from app.services.provenance import utc_now_iso
+from app.services.rate_limiter import voice_rate_limiter
 
 router = APIRouter(prefix="/api/voice", tags=["Voice Intelligence"])
 
 
+def _enforce_voice_rate_limit(request: Optional[Request], endpoint_tag: str) -> None:
+    client_host = request.client.host if (request is not None and request.client) else "local"
+    key = f"{endpoint_tag}:{client_host}"
+    allowed, retry_after = voice_rate_limiter.check_and_consume(
+        key,
+        limit=settings.VOICE_SESSION_RATE_LIMIT_PER_MINUTE,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Voice rate limit exceeded ({settings.VOICE_SESSION_RATE_LIMIT_PER_MINUTE} requests/min). Retry in {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 @router.get("/session", response_model=VoiceSessionResponse)
 @router.post("/session", response_model=VoiceSessionResponse)
-def create_voice_session():
+def create_voice_session(request: Request = None):
     """
     Creates a secure, short-lived session token or signed URL from ElevenLabs.
     The secret API key is never exposed to the client bundle.
     Gracefully falls back to browser Web Speech API when offline or network isolated.
     """
+    _enforce_voice_rate_limit(request, "voice_session")
     api_key = settings.ELEVENLABS_API_KEY.strip() if settings.ELEVENLABS_API_KEY else ""
     agent_id = settings.ELEVENLABS_SPEECH_ENGINE_ID.strip() if settings.ELEVENLABS_SPEECH_ENGINE_ID else ""
 
@@ -80,11 +97,12 @@ def create_voice_session():
 
 
 @router.post("/query", response_model=VoiceQueryResponse)
-def handle_voice_query(payload: VoiceQueryRequest):
+def handle_voice_query(payload: VoiceQueryRequest, request: Request = None):
     """
     Processes spoken user questions using Gemini Copilot with domain tools.
     Returns both structured visual evidence and phonetic, speech-friendly text.
     """
+    _enforce_voice_rate_limit(request, "voice_query")
     if not payload.transcript or not payload.transcript.strip():
         raise HTTPException(status_code=422, detail="Voice transcript cannot be empty.")
 
@@ -116,7 +134,8 @@ def handle_voice_query(payload: VoiceQueryRequest):
         recommendations=result.get("recommendations", []),
         current_evidence=evidence_obj,
         language=payload.language,
-        provider=result.get("provider", "deterministic_cpcb_fallback")
+        provider=result.get("provider", "deterministic_cpcb_fallback"),
+        is_ai_generated=result.get("is_ai_generated", False),
     )
 
 

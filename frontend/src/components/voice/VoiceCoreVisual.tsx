@@ -14,58 +14,58 @@ export const VoiceCoreVisual: React.FC<VoiceCoreVisualProps> = ({ state, isAudio
     switch (state) {
       case 'listening':
         return {
-          glowColor: 'rgba(56, 189, 248, 0.85)',
-          ringColor: 'border-cyan-400',
+          glowColor: 'rgba(14, 116, 144, 0.75)',
+          ringColor: 'border-cyan-500',
           pulseSpeed: 'animate-pulse',
           label: 'LISTENING FOR QUESTION',
-          labelColor: 'text-cyan-300',
-          coreGradient: 'from-cyan-400 via-sky-500 to-blue-600',
+          labelColor: 'text-[var(--status-info-fg)]',
+          coreGradient: 'from-cyan-500 via-sky-500 to-blue-600',
         };
       case 'transcribing':
         return {
-          glowColor: 'rgba(168, 85, 247, 0.85)',
-          ringColor: 'border-purple-400',
+          glowColor: 'rgba(126, 34, 206, 0.75)',
+          ringColor: 'border-purple-500',
           pulseSpeed: 'animate-spin',
           label: 'TRANSCRIBING SPEECH',
-          labelColor: 'text-purple-300',
-          coreGradient: 'from-purple-400 via-indigo-500 to-sky-500',
+          labelColor: 'text-ink',
+          coreGradient: 'from-purple-500 via-indigo-500 to-sky-500',
         };
       case 'thinking':
         return {
-          glowColor: 'rgba(99, 102, 241, 0.85)',
-          ringColor: 'border-indigo-400',
+          glowColor: 'rgba(67, 56, 202, 0.75)',
+          ringColor: 'border-indigo-500',
           pulseSpeed: 'animate-spin',
           label: 'REASONING & RUNNING TOOLS',
-          labelColor: 'text-indigo-300',
-          coreGradient: 'from-indigo-400 via-blue-500 to-cyan-500',
+          labelColor: 'text-[var(--status-info-fg)]',
+          coreGradient: 'from-indigo-500 via-blue-500 to-cyan-500',
         };
       case 'speaking':
         return {
-          glowColor: 'rgba(52, 211, 153, 0.95)',
-          ringColor: 'border-emerald-400',
+          glowColor: 'rgba(22, 78, 72, 0.85)',
+          ringColor: 'border-[var(--brand-primary)]',
           pulseSpeed: 'animate-pulse',
           label: 'SYNTHESIZING ENVIRONMENTAL SPEECH',
-          labelColor: 'text-emerald-300',
-          coreGradient: 'from-emerald-400 via-teal-500 to-cyan-500',
+          labelColor: 'text-[var(--status-good-fg)]',
+          coreGradient: 'from-emerald-500 via-teal-500 to-cyan-500',
         };
       case 'interrupted':
         return {
-          glowColor: 'rgba(251, 146, 60, 0.85)',
-          ringColor: 'border-amber-400',
+          glowColor: 'rgba(180, 83, 9, 0.75)',
+          ringColor: 'border-amber-500',
           pulseSpeed: 'animate-none',
           label: 'SPEECH INTERRUPTED',
-          labelColor: 'text-amber-300',
-          coreGradient: 'from-amber-400 via-orange-500 to-red-500',
+          labelColor: 'text-[var(--status-warn-fg)]',
+          coreGradient: 'from-amber-500 via-orange-500 to-red-500',
         };
       case 'idle':
       default:
         return {
-          glowColor: 'rgba(56, 189, 248, 0.35)',
-          ringColor: 'border-slate-600',
+          glowColor: 'rgba(36, 124, 112, 0.35)',
+          ringColor: 'border-token',
           pulseSpeed: 'animate-none',
           label: 'STANDBY • READY TO LISTEN',
-          labelColor: 'text-slate-400',
-          coreGradient: 'from-slate-600 via-slate-700 to-cyan-900',
+          labelColor: 'text-ink-secondary',
+          coreGradient: 'from-teal-700 via-emerald-800 to-cyan-900',
         };
     }
   }, [state]);
@@ -166,11 +166,11 @@ export const VoiceCoreVisual: React.FC<VoiceCoreVisualProps> = ({ state, isAudio
                   ? 'bg-gradient-to-t from-sky-500 to-cyan-300'
                   : state === 'thinking'
                   ? 'bg-gradient-to-t from-indigo-500 to-purple-400'
-                  : 'bg-slate-700'
+                  : 'bg-surface-hover'
               }`}
               style={{
                 height: `${heightPct}%`,
-                opacity: isActive ? 0.9 : 0.3,
+                opacity: isActive ? 0.95 : 0.65,
               }}
             />
           );
@@ -178,16 +178,16 @@ export const VoiceCoreVisual: React.FC<VoiceCoreVisualProps> = ({ state, isAudio
       </div>
 
       {/* State Telemetry Badge */}
-      <div className="mt-3 flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/80 border border-slate-700/60 shadow-inner">
+      <div className="mt-3 flex items-center gap-2 px-3.5 py-1 rounded-full bg-surface border border-token shadow-sm">
         <span
           className={`w-2 h-2 rounded-full ${
             state === 'speaking'
-              ? 'bg-emerald-400 animate-ping'
+              ? 'bg-emerald-500 animate-ping'
               : state === 'listening'
-              ? 'bg-cyan-400 animate-pulse'
+              ? 'bg-cyan-500 animate-pulse'
               : state === 'thinking'
-              ? 'bg-indigo-400 animate-spin'
-              : 'bg-slate-500'
+              ? 'bg-indigo-500 animate-spin'
+              : 'bg-ink-muted'
           }`}
         />
         <span className={`text-xs font-mono tracking-wider font-semibold ${stateConfig.labelColor}`}>

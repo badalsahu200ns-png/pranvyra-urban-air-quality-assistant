@@ -32,6 +32,21 @@ def list_quick_cities():
     return list(INDIAN_CITIES_REGISTRY.values())
 
 
+@router.get("/map-config")
+def get_map_configuration_status():
+    """
+    Returns non-secret map configuration status for diagnostics.
+    Browser Google Maps rendering uses frontend VITE_GOOGLE_MAPS_API_KEY and optional VITE_GOOGLE_MAPS_MAP_ID.
+    """
+    return {
+        "provider": "google_maps",
+        "required_frontend_env": ["VITE_GOOGLE_MAPS_API_KEY"],
+        "optional_frontend_env": ["VITE_GOOGLE_MAPS_MAP_ID"],
+        "required_google_apis": ["Maps JavaScript API"],
+        "billing_note": "Google Cloud project billing and HTTP-referrer API key restrictions are required in production.",
+    }
+
+
 @router.get("/current", response_model=AirQualityCurrentResponse)
 def get_current_air_quality(
     city: Optional[str] = Query(None, description="Indian city or district name"),
