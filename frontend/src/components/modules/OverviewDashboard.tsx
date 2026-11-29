@@ -19,6 +19,8 @@ import { AqiBadge } from '../common/AqiBadge';
 import { DailyBriefingCard } from './DailyBriefingCard';
 import { WeatherIntelligenceCard } from './WeatherIntelligenceCard';
 import { FirstUseNamePrompt } from '../common/FirstUseNamePrompt';
+import { IstClock } from '../common/IstClock';
+import { EnvironmentalAlertsBanner } from '../common/EnvironmentalAlertsBanner';
 import { AirQualityCurrentResponse, Language, NavTab } from '../../types';
 import { translations } from '../../i18n/translations';
 
@@ -85,9 +87,15 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   ];
 
   return (
-    <div className="space-y-8 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn">
+      {/* Real-time Indian Standard Time (IST) Digital & Analog Clock */}
+      <IstClock language={language} />
+
       {/* Optional First-Use Personalization Greeting Banner */}
       <FirstUseNamePrompt language={language} />
+
+      {/* Atmospheric & Severe Inversion Alerts Banner */}
+      <EnvironmentalAlertsBanner currentData={currentData} language={language} />
 
       {/* Welcome & Live Air Status Hero */}
       <div className="relative overflow-hidden ui-card p-6 sm:p-8 shadow-xl">
@@ -140,6 +148,16 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
             <span className="text-xs text-ink-secondary mt-2 font-mono">
               {aqi !== null ? `Dominant: ${currentData?.dominant_pollutant || '--'}` : (currentData?.provenance || 'Telemetry Unavailable')}
             </span>
+            {(currentData?.pollutants?.pm25 != null || currentData?.pollutants?.pm10 != null) && (
+              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-token text-[11px] font-mono text-ink-secondary">
+                {currentData.pollutants.pm25 != null && (
+                  <span>PM2.5: <strong className="text-ink">{currentData.pollutants.pm25}</strong></span>
+                )}
+                {currentData.pollutants.pm10 != null && (
+                  <span>PM10: <strong className="text-ink">{currentData.pollutants.pm10}</strong></span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

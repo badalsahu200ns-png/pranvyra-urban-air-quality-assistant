@@ -1,0 +1,75 @@
+1
+00:00:00,000 --> 00:00:15,000
+Welcome to PRANVYRA: India's Personal & Community Clean-Air Intelligence Platform.
+
+2
+00:00:15,000 --> 00:00:30,000
+Urban air pollution is a real-time public health challenge. Citizens need actionable, privacy-respecting intelligence.
+
+3
+00:00:30,000 --> 00:00:50,000
+The Overview Dashboard features a real-time Indian Standard Time (IST) Digital and Analog Clock.
+
+4
+00:00:50,000 --> 00:01:15,000
+The clock correlates diurnal solar patterns with atmospheric inversion, alerting when ground-level PM2.5 is trapped.
+
+5
+00:01:15,000 --> 00:01:40,000
+Air Intelligence provides comprehensive multi-pollutant telemetry and CPCB sub-index calculations.
+
+6
+00:01:40,000 --> 00:02:00,000
+The dual-engine interactive map plots nearby CAAQMS stations using OpenStreetMap and OpenFreeMap.
+
+7
+00:02:00,000 --> 00:02:20,000
+Weather Intelligence evaluates atmospheric boundary layers and provides evidence-based low-visibility alerts.
+
+8
+00:02:20,000 --> 00:02:35,000
+Automated warnings flag dense fog conditions when visibility drops below 1,000 meters.
+
+9
+00:02:35,000 --> 00:03:00,000
+Family Air Guardian calculates deterministic vulnerability scores for infants, elders, and asthmatic members.
+
+10
+00:03:00,000 --> 00:03:20,000
+Indoor Air Audit provides room-by-room assessment and budget filtration under ₹1,000.
+
+11
+00:03:20,000 --> 00:03:45,000
+Daily Routine Optimizer suggests safe exercise windows avoiding morning peak pollution.
+
+12
+00:03:45,000 --> 00:04:05,000
+Exposure-Aware Clean Route Planner estimates particulate intake along transit paths with honest coverage reporting.
+
+13
+00:04:05,000 --> 00:04:40,000
+PRANVYRA AI Copilot answers complex environmental inquiries powered by server-side Google Gemini.
+
+14
+00:04:40,000 --> 00:05:15,000
+Firebase AI Logic orchestrates hybrid intelligence: Chrome Gemini Nano on-device and Gemini 3.5 Flash Lite in cloud.
+
+15
+00:05:15,000 --> 00:05:50,000
+On-device inference ensures 100% data privacy with zero network transfer, protected by Firebase App Check.
+
+16
+00:05:50,000 --> 00:06:10,000
+Community Action lets citizens report local violations, transparently maintained as UNVERIFIED.
+
+17
+00:06:10,000 --> 00:06:30,000
+Sustainability Impact Tracker calculates avoided greenhouse emissions and economic fuel savings.
+
+18
+00:06:30,000 --> 00:07:00,000
+Talk to PRANVYRA offers bilingual voice interaction with live holographic waveforms and four-tier audio fallback.
+
+19
+00:07:00,000 --> 00:07:20,000
+PRANVYRA: Breathe Better. Live Smarter. Open-source on GitHub and deployed live on Vercel.

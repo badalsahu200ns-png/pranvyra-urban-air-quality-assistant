@@ -4,6 +4,7 @@ import {
   Crosshair,
   Layers,
   Loader2,
+  Map as MapIcon,
   MapPin,
   Maximize2,
   ShieldCheck,
@@ -18,12 +19,14 @@ import {
 import {
   CPCB_AQI_TIERS,
   ConsentedUserLocation,
-  LeafletAirQualityMap,
+  MapEngineProvider,
   MapMetricMode,
   UNAVAILABLE_AQI_COLOR,
   getHeatmapEligiblePoints,
   isPlottableCoordinate,
-} from './LeafletAirQualityMap';
+} from './mapUtils';
+import { LeafletAirQualityMap } from './LeafletAirQualityMap';
+import { OpenFreeMapAirQualityMap } from './OpenFreeMapAirQualityMap';
 
 export interface LiveMapViewProps {
   latitude: number | null | undefined;
@@ -39,6 +42,11 @@ export interface LiveMapViewProps {
   freshnessStatus?: string;
   pm25?: number | null;
   pm10?: number | null;
+}
+
+function resolveDefaultMapEngine(): MapEngineProvider {
+  const configured = (import.meta.env.VITE_MAP_PROVIDER || 'openfreemap').trim().toLowerCase();
+  return configured === 'leaflet_osm' ? 'leaflet_osm' : 'openfreemap';
 }
 
 export const LiveMapView: React.FC<LiveMapViewProps> = ({
@@ -64,6 +72,10 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<ConsentedUserLocation | null>(null);
+
+  // Map Engine Selection & Automatic WebGL/Style Rollback to Leaflet OSM
+  const [selectedEngine, setSelectedEngine] = useState<MapEngineProvider>(resolveDefaultMapEngine);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
   // Layer & Metric Display Controls
   const [metricMode, setMetricMode] = useState<MapMetricMode>('aqi');
@@ -100,6 +112,18 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
       validStations
     );
   }, [latitude, longitude, metricMode, aqi, pm25, pm10, validStations]);
+
+  const effectiveEngine: MapEngineProvider =
+    selectedEngine === 'openfreemap' && !fallbackReason ? 'openfreemap' : 'leaflet_osm';
+
+  const handleEngineSwitch = (next: MapEngineProvider) => {
+    setFallbackReason(null);
+    setSelectedEngine(next);
+  };
+
+  const handleOpenFreeMapFailure = (reason: string) => {
+    setFallbackReason(reason);
+  };
 
   const handleSelectAvatar = (pref: MapAvatarPreference) => {
     setAvatarPreference(pref);
@@ -238,8 +262,8 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
         </div>
       </div>
 
-      {/* Layer Controls & Metric Mode */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-surface-secondary border border-token rounded-2xl px-3 py-2.5 text-xs">
+      {/* Layer Controls, Metric Mode & Map Engine Toggle */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-surface-secondary border border-token rounded-2xl px-3 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-ink-secondary font-semibold flex items-center gap-1 mr-1">
             <Layers className="w-3.5 h-3.5 text-brand" />
@@ -283,33 +307,96 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-ink-secondary font-semibold mr-1">
-            {isHi ? 'प्रदर्शित मान:' : 'Metric:'}
-          </span>
-          {(
-            [
-              { key: 'aqi', label: 'AQI' },
-              { key: 'pm25', label: 'PM2.5' },
-              { key: 'pm10', label: 'PM10' },
-            ] as Array<{ key: MapMetricMode; label: string }>
-          ).map((m) => (
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Metric Selector */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-ink-secondary font-semibold mr-0.5">
+              {isHi ? 'प्रदर्शित मान:' : 'Metric:'}
+            </span>
+            {(
+              [
+                { key: 'aqi', label: 'AQI' },
+                { key: 'pm25', label: 'PM2.5' },
+                { key: 'pm10', label: 'PM10' },
+              ] as Array<{ key: MapMetricMode; label: string }>
+            ).map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                aria-pressed={metricMode === m.key}
+                onClick={() => setMetricMode(m.key)}
+                className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
+                  metricMode === m.key
+                    ? 'bg-brand text-brand-fg border-transparent'
+                    : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Vector OpenFreeMap vs Raster Leaflet OSM Rollback Toggle */}
+          <div
+            data-testid="map-engine-toggle"
+            className="flex flex-wrap items-center gap-1.5 pl-0 sm:pl-2 sm:border-l border-token"
+          >
+            <span className="text-ink-secondary font-semibold flex items-center gap-1 mr-0.5">
+              <MapIcon className="w-3.5 h-3.5 text-brand" />
+              {isHi ? 'इंजन:' : 'Engine:'}
+            </span>
             <button
-              key={m.key}
               type="button"
-              aria-pressed={metricMode === m.key}
-              onClick={() => setMetricMode(m.key)}
+              aria-pressed={effectiveEngine === 'openfreemap'}
+              onClick={() => handleEngineSwitch('openfreemap')}
               className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
-                metricMode === m.key
+                effectiveEngine === 'openfreemap'
                   ? 'bg-brand text-brand-fg border-transparent'
                   : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
               }`}
             >
-              {m.label}
+              OpenFreeMap
             </button>
-          ))}
+            <button
+              type="button"
+              aria-pressed={effectiveEngine === 'leaflet_osm'}
+              onClick={() => handleEngineSwitch('leaflet_osm')}
+              className={`px-2.5 py-1 rounded-lg border font-semibold transition ${
+                effectiveEngine === 'leaflet_osm'
+                  ? 'bg-brand text-brand-fg border-transparent'
+                  : 'bg-surface border-token text-ink-secondary hover:bg-surface-hover'
+              }`}
+            >
+              {isHi ? 'Leaflet OSM (रोलबैक)' : 'Leaflet OSM (Rollback)'}
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Automatic Rollback Disclosure when WebGL / OpenFreeMap Style Fails */}
+      {fallbackReason && (
+        <div
+          role="status"
+          data-testid="map-fallback-notice"
+          className="ui-badge-info rounded-xl px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              {isHi
+                ? `OpenFreeMap वेक्टर रेंडरर उपलब्ध नहीं होने पर Leaflet OSM रोलबैक पर स्विच किया गया (${fallbackReason})।`
+                : `Switched to OpenStreetMap + Leaflet fallback (${fallbackReason}).`}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => handleEngineSwitch('openfreemap')}
+            className="underline font-semibold text-xs"
+          >
+            {isHi ? 'पुनः प्रयास करें' : 'Retry OpenFreeMap'}
+          </button>
+        </div>
+      )}
 
       {/* Honest Sparse Heatmap Disclosure */}
       {showHeatmap && heatmapPoints.length < 3 && (
@@ -334,7 +421,7 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
         </div>
       )}
 
-      {/* Map Viewport: Honest Unavailable Coordinates Guard vs OpenStreetMap + Leaflet */}
+      {/* Map Viewport: Honest Unavailable Coordinates Guard vs OpenFreeMap / Leaflet */}
       {typeof latitude !== 'number' ||
       typeof longitude !== 'number' ||
       !isPlottableCoordinate(latitude, longitude) ? (
@@ -359,6 +446,30 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
             </div>
           </div>
         </div>
+      ) : effectiveEngine === 'openfreemap' ? (
+        <OpenFreeMapAirQualityMap
+          latitude={latitude}
+          longitude={longitude}
+          cityName={cityName}
+          aqi={aqi}
+          category={category}
+          stations={stations}
+          language={language}
+          source={source}
+          timestamp={timestamp}
+          observationType={observationType}
+          freshnessStatus={freshnessStatus}
+          pm25={pm25}
+          pm10={pm10}
+          userLocation={userLocation}
+          avatarPreference={avatarPreference}
+          showAqiZone={showAqiZone}
+          showStations={showStations}
+          showHeatmap={showHeatmap}
+          metricMode={metricMode}
+          fitTrigger={fitTrigger}
+          onRenderFailure={handleOpenFreeMapFailure}
+        />
       ) : (
         <LeafletAirQualityMap
           latitude={latitude}
@@ -449,7 +560,11 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
         <span className="flex items-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-brand shrink-0" />
           <span>
-            {isHi
+            {effectiveEngine === 'openfreemap'
+              ? isHi
+                ? `OpenFreeMap (MapLibre GL JS) • सत्यापित स्टेशन पिन (${validStations.length}): स्रोत व ताजगी पॉपअप में देखें।`
+                : `OpenFreeMap (MapLibre GL JS) • Verified station pins (${validStations.length}): coordinate provenance & freshness shown in popups.`
+              : isHi
               ? `OpenStreetMap + Leaflet • सत्यापित स्टेशन पिन (${validStations.length}): स्रोत व ताजगी पॉपअप में देखें।`
               : `OpenStreetMap + Leaflet • Verified station pins (${validStations.length}): coordinate provenance & freshness shown in popups.`}
           </span>

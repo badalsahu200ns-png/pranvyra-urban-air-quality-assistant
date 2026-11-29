@@ -234,16 +234,44 @@ export const Header: React.FC<HeaderProps> = ({
     );
   };
 
-  const navItems: { key: NavTab; label: string }[] = [
-    { key: 'overview', label: t.nav.overview },
-    { key: 'air-intelligence', label: t.nav.airIntelligence },
-    { key: 'family-planner', label: t.nav.familyPlanner },
-    { key: 'indoor-air', label: t.nav.indoorAir },
-    { key: 'daily-routine', label: t.nav.dailyRoutine },
-    { key: 'green-impact', label: t.nav.greenImpact },
-    { key: 'ai-copilot', label: t.nav.aiCopilot },
-    { key: 'community', label: t.nav.community },
+  const isHi = language === 'hi';
+
+  const navGroups: {
+    category: string;
+    items: { key: NavTab; label: string }[];
+  }[] = [
+    {
+      category: isHi ? 'वायु एवं वायुमंडल' : 'Air & Atmosphere',
+      items: [
+        { key: 'overview', label: t.nav.overview },
+        { key: 'air-intelligence', label: t.nav.airIntelligence },
+      ],
+    },
+    {
+      category: isHi ? 'परिवार एवं स्वास्थ्य' : 'Health & Defense',
+      items: [
+        { key: 'family-planner', label: t.nav.familyPlanner },
+        { key: 'indoor-air', label: t.nav.indoorAir },
+        { key: 'daily-routine', label: t.nav.dailyRoutine },
+      ],
+    },
+    {
+      category: isHi ? 'आर्टिफिशियल इंटेलिजेंस' : 'AI Intelligence',
+      items: [
+        { key: 'ai-copilot', label: t.nav.aiCopilot },
+        { key: 'hybrid-ai', label: (t.nav as any).hybridAi || 'Hybrid Intelligence' },
+      ],
+    },
+    {
+      category: isHi ? 'समुदाय एवं पर्यावरण' : 'Community & Planet',
+      items: [
+        { key: 'community', label: t.nav.community },
+        { key: 'green-impact', label: t.nav.greenImpact },
+      ],
+    },
   ];
+
+  const navItems = navGroups.flatMap((g) => g.items);
 
   return (
     <header className="sticky top-0 z-40 w-full bg-surface border-b border-token shadow-sm">
@@ -466,26 +494,31 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Main Tab Navigation Bar (Desktop) */}
-        <nav aria-label="Primary modules" className="hidden md:flex items-center flex-wrap gap-1 py-2 border-t border-token">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => onTabChange(item.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
-                  isActive
-                    ? 'bg-brand text-brand-fg shadow-sm'
-                    : 'text-ink-secondary hover:text-ink hover:bg-surface-hover'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        {/* Main Categorized Tab Navigation Bar (Desktop) */}
+        <nav aria-label="Primary modules" className="hidden md:flex items-center flex-wrap gap-1.5 py-2 border-t border-token">
+          {navGroups.map((group, gIdx) => (
+            <div key={group.category} className="flex items-center gap-1">
+              {gIdx > 0 && <span className="h-4 w-px bg-token mx-1.5 opacity-60" aria-hidden="true" />}
+              {group.items.map((item) => {
+                const isActive = activeTab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => onTabChange(item.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+                      isActive
+                        ? 'bg-brand text-brand-fg shadow-sm'
+                        : 'text-ink-secondary hover:text-ink hover:bg-surface-hover'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
       </div>
 
@@ -566,25 +599,34 @@ export const Header: React.FC<HeaderProps> = ({
             ))}
           </div>
 
-          {/* Navigation Links */}
-          <div className="grid grid-cols-2 gap-2">
-            {navItems.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                aria-current={activeTab === item.key ? 'page' : undefined}
-                onClick={() => {
-                  onTabChange(item.key);
-                  setIsMobileMenuOpen(false);
-                }}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold text-left transition ${
-                  activeTab === item.key
-                    ? 'bg-brand text-brand-fg'
-                    : 'bg-surface-secondary text-ink hover:bg-surface-hover'
-                }`}
-              >
-                {item.label}
-              </button>
+          {/* Categorized Navigation Links (Mobile) */}
+          <div className="space-y-2 pt-1 border-t border-token">
+            {navGroups.map((group) => (
+              <div key={`mob-group-${group.category}`} className="space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted px-1">
+                  {group.category}
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {group.items.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      aria-current={activeTab === item.key ? 'page' : undefined}
+                      onClick={() => {
+                        onTabChange(item.key);
+                        setIsMobileMenuOpen(false);
+                      }}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold text-left transition ${
+                        activeTab === item.key
+                          ? 'bg-brand text-brand-fg'
+                          : 'bg-surface-secondary text-ink hover:bg-surface-hover'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>

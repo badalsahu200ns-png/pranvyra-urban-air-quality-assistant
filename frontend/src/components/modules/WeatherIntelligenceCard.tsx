@@ -47,6 +47,12 @@ interface WeatherIntelligenceCardProps {
   language: Language;
 }
 
+/** Safely formats a number with fixed decimals, returning '--' when the value is null/undefined/NaN. */
+function safeFixed(value: number | null | undefined, decimals: number): string {
+  if (value == null || !Number.isFinite(value)) return '--';
+  return value.toFixed(decimals);
+}
+
 export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = ({
   city,
   lat,
@@ -225,10 +231,10 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               </span>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-3xl sm:text-4xl font-black text-ink font-['Plus_Jakarta_Sans',sans-serif] tabular-nums">
-                  {weather.temperature_c.toFixed(1)}°
+                  {safeFixed(weather.temperature_c, 1)}°
                 </span>
                 <span className="text-xs text-ink-secondary font-medium">
-                  {t.weather.feelsLike}: <strong className="text-[var(--status-warn-fg)]">{weather.apparent_temperature_c.toFixed(1)}°C</strong>
+                  {t.weather.feelsLike}: <strong className="text-[var(--status-warn-fg)]">{safeFixed(weather.apparent_temperature_c, 1)}°C</strong>
                 </span>
               </div>
               <div className="text-xs font-semibold text-brand">
@@ -236,8 +242,8 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               </div>
             </div>
             <div className="text-right space-y-1 font-mono text-xs text-ink-secondary shrink-0">
-              <div>H: <span className="text-[var(--status-danger-fg)] font-bold">{weather.temp_max_c.toFixed(0)}°</span></div>
-              <div>L: <span className="text-[var(--status-info-fg)] font-bold">{weather.temp_min_c.toFixed(0)}°</span></div>
+              <div>H: <span className="text-[var(--status-danger-fg)] font-bold">{safeFixed(weather.temp_max_c, 0)}°</span></div>
+              <div>L: <span className="text-[var(--status-info-fg)] font-bold">{safeFixed(weather.temp_min_c, 0)}°</span></div>
             </div>
           </div>
 
@@ -262,7 +268,7 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
               <span className="font-semibold">{t.weather.windSpeed}</span>
             </div>
             <div className="text-xl font-bold text-ink tabular-nums">
-              {weather.wind_speed_kmh.toFixed(1)} <span className="text-xs font-normal text-ink-secondary">km/h</span>
+              {safeFixed(weather.wind_speed_kmh, 1)} <span className="text-xs font-normal text-ink-secondary">km/h</span>
             </div>
             <div className="text-[11px] text-ink-secondary flex items-center gap-1">
               <Compass className="w-3 h-3 text-ink-muted" />
@@ -408,9 +414,9 @@ export const WeatherIntelligenceCard: React.FC<WeatherIntelligenceCardProps> = (
                     {language === 'hi' ? (day.weather_condition_hi || day.weather_condition) : day.weather_condition}
                   </div>
                   <div className="text-xs font-mono flex items-center justify-center gap-2 text-ink">
-                    <span className="text-[var(--status-danger-fg)] font-bold">{day.temp_max_c.toFixed(0)}°</span>
+                    <span className="text-[var(--status-danger-fg)] font-bold">{safeFixed(day.temp_max_c, 0)}°</span>
                     <span className="text-ink-muted">/</span>
-                    <span className="text-[var(--status-info-fg)] font-bold">{day.temp_min_c.toFixed(0)}°</span>
+                    <span className="text-[var(--status-info-fg)] font-bold">{safeFixed(day.temp_min_c, 0)}°</span>
                   </div>
                   <div className="text-[11px] text-[var(--status-info-fg)] font-medium pt-0.5">
                     {day.precipitation_probability_max}% rain

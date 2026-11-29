@@ -14,6 +14,8 @@ import { DailyRoutine } from './components/modules/DailyRoutine';
 import { GreenImpact } from './components/modules/GreenImpact';
 import { AICopilot } from './components/modules/AICopilot';
 import { CommunityAction } from './components/modules/CommunityAction';
+import { HybridIntelligence } from './components/modules/HybridIntelligence';
+import { getOrInitializeFirebaseApp, initializeRemoteConfig, checkBrowserAiCapabilities } from './services/firebase';
 import {
   ActiveLocationQuery,
   AirQualityCurrentResponse,
@@ -55,6 +57,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadLocationAirQuality(activeLocation);
   }, [activeLocation]);
+
+  // Non-blocking browser AI capability check & remote config init on mount
+  useEffect(() => {
+    checkBrowserAiCapabilities().catch(() => {});
+    const app = getOrInitializeFirebaseApp();
+    if (app) {
+      initializeRemoteConfig(app).catch(() => {});
+    }
+  }, []);
 
   // Apply semantic theme tokens to document root
   useEffect(() => {
@@ -234,6 +245,15 @@ export const App: React.FC = () => {
             language={language}
             currentCity={currentCity}
             currentAqi={currentData?.aqi ?? null}
+          />
+        )}
+
+        {activeTab === 'hybrid-ai' && (
+          <HybridIntelligence
+            language={language}
+            currentCity={currentCity}
+            currentAqi={currentData?.aqi ?? null}
+            currentData={currentData}
           />
         )}
       </main>

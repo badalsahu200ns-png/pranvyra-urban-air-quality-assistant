@@ -298,10 +298,12 @@ export const VoiceModal: React.FC<VoiceModalProps> = ({
 
               try {
                 const greetingData = await fetchVoiceGreeting(prefName, targetLang);
+                // Read backend-aligned fields first (text_en/text_hi/spoken_greeting),
+                // then fall back to client-side fallback fields (spoken_text/spoken_text_hi).
                 const greetingSpoken =
                   (targetLang === 'hi'
-                    ? greetingData.spoken_text_hi || greetingData.text_hi || greetingData.spoken_greeting
-                    : greetingData.spoken_text || greetingData.text_en || greetingData.spoken_greeting) || '';
+                    ? greetingData.text_hi || greetingData.spoken_greeting || greetingData.spoken_text_hi
+                    : greetingData.text_en || greetingData.spoken_greeting || greetingData.spoken_text) || '';
 
                 const greetingMsg = {
                   sender: 'assistant' as const,

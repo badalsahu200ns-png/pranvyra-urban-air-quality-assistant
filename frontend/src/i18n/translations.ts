@@ -14,6 +14,7 @@ export const translations = {
       greenImpact: 'Sustainability Tracker',
       aiCopilot: 'AI Copilot',
       community: 'Community',
+      hybridAi: 'Hybrid Intelligence',
     },
     common: {
       searchPlaceholder: 'Search Indian city or district...',
@@ -348,6 +349,7 @@ export const translations = {
       greenImpact: 'स्थिरता प्रभाव ट्रैकर (Sustainability)',
       aiCopilot: 'एआई कोपायलट',
       community: 'सामुदायिक कार्य',
+      hybridAi: 'हाइब्रिड इंटेलिजेंस',
     },
     common: {
       searchPlaceholder: 'भारतीय शहर या जिला खोजें...',

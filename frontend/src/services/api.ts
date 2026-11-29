@@ -637,10 +637,16 @@ export async function fetchVoiceGreeting(
     return await res.json();
   } catch {
     const clientG = generateClientGreeting(preferredName);
+    // Align with backend GreetingResponse field names:
+    // text_en/text_hi/spoken_greeting are the canonical fields; spoken_text/spoken_text_hi
+    // are retained as aliases for backward compatibility with the client-side fallback.
     return {
       slot: clientG.slot,
       salutation: clientG.salutation,
       salutation_hi: clientG.salutation_hi,
+      spoken_greeting: clientG.spoken_text,
+      text_en: clientG.spoken_text,
+      text_hi: clientG.spoken_text_hi,
       spoken_text: clientG.spoken_text,
       spoken_text_hi: clientG.spoken_text_hi,
       preferred_name: clientG.preferred_name,

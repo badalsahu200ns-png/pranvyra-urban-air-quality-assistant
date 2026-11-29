@@ -70,14 +70,25 @@ def search_air_quality_cities(
 @router.get("/map-config")
 def get_map_configuration_status():
     """
-    Returns non-secret OpenStreetMap + Leaflet map configuration status for diagnostics.
+    Returns non-secret OpenFreeMap (MapLibre GL JS) primary and OpenStreetMap + Leaflet
+    rollback map configuration status for diagnostics.
     """
     return {
         "provider": "openstreetmap_leaflet",
+        "rollback_provider": "openstreetmap_leaflet",
+        "style_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "dark_style_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "attribution": "© OpenStreetMap contributors",
+        "rollback_attribution": "© OpenStreetMap contributors",
         "requires_api_key": False,
-        "optional_frontend_env": ["VITE_OSM_TILE_URL", "VITE_OSM_ATTRIBUTION"],
+        "optional_frontend_env": [
+            "VITE_MAP_PROVIDER",
+            "VITE_OPENFREEMAP_STYLE_URL",
+            "VITE_OPENFREEMAP_DARK_STYLE_URL",
+            "VITE_OSM_TILE_URL",
+            "VITE_OSM_ATTRIBUTION",
+        ],
     }
 
 

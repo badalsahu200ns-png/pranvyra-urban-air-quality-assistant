@@ -10,7 +10,8 @@ export type NavTab =
   | 'daily-routine'
   | 'green-impact'
   | 'ai-copilot'
-  | 'community';
+  | 'community'
+  | 'hybrid-ai';
 
 export interface LocationCoordinates {
   latitude: number | null;
@@ -91,6 +92,8 @@ export interface WeatherData {
   wind_speed_kmh: number | null;
   wind_direction_deg?: number | null;
   weather_condition: string;
+  weather_code?: number | null;
+  visibility_m?: number | null;
   uv_index?: number | null;
   last_updated?: string | null;
   status?: string;

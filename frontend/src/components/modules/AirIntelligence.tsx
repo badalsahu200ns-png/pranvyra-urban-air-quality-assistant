@@ -28,6 +28,7 @@ import {
 } from 'recharts';
 import { AqiBadge } from '../common/AqiBadge';
 import { AirQualityMap } from '../common/AirQualityMap';
+import { EnvironmentalAlertsBanner } from '../common/EnvironmentalAlertsBanner';
 import { RoutePlannerCard } from './RoutePlannerCard';
 import {
   AirQualityCurrentResponse,
@@ -455,6 +456,9 @@ export const AirIntelligence: React.FC<AirIntelligenceProps> = ({
           </div>
         </div>
       )}
+
+      {/* Environmental & Low-Visibility / Inversion Alerts */}
+      <EnvironmentalAlertsBanner currentData={currentData} language={language} />
 
       {/* Interactive Environmental Ground Map & Monitoring Stations */}
       <div className="ui-card rounded-2xl p-5 space-y-4">
