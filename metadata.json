@@ -1,0 +1,6 @@
+{
+  "name": "PRANVYRA — Urban Air Quality Assistant",
+  "description": "India's evidence-backed household air quality decision platform with CPCB NAQI, Family Air Twin, Air Evidence Ledger, Before/After Exposure Simulator, Indoor Air Audit, and Gemini Copilot.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
