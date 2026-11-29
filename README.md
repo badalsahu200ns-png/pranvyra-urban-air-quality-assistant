@@ -3,12 +3,23 @@
 > **Breathe Better. Live Smarter.**
 
 [![PromptWars](https://img.shields.io/badge/PromptWars%20Virtual-Challenge%2006%3A%20Urban%20Air%20Quality-emerald?style=flat-square)](https://github.com)
+[![Live Demo: Vercel](https://img.shields.io/badge/Live%20Demo-Vercel%20Production-000000?style=flat-square&logo=vercel)](https://frontend-chi-eight-28.vercel.app)
+[![Walkthrough Video: Synchronized Audio](https://img.shields.io/badge/Walkthrough%20Video-Full%20Demo%20with%20Narration-FF0000?style=flat-square&logo=youtube)](docs/demo/PRANVYRA_COMPLETE_DEMO_WITH_AUDIO.mp4)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
-[![Tests: 66 Passed](https://img.shields.io/badge/Tests-66%2F66%20Passing-10B981?style=flat-square)](docs/TESTING_REPORT.md)
+[![Tests: 75 Backend + 23 Smoke](https://img.shields.io/badge/Tests-All%20Passing-10B981?style=flat-square)](docs/TESTING_REPORT.md)
+[![Firebase AI Logic: Hybrid Inference](https://img.shields.io/badge/Firebase%20AI%20Logic-Hybrid%20On--Device%20%2B%20Cloud-FFA611?style=flat-square&logo=firebase)](docs/FIREBASE_HYBRID_INFERENCE_SPECIFICATION.md)
 [![Voice: PRANVYRA VOICE](https://img.shields.io/badge/Voice-PRANVYRA%20VOICE-8B5CF6?style=flat-square)](docs/VOICE_ARCHITECTURE.md)
-[![Decisions: Gemini Decisions API](https://img.shields.io/badge/Decisions-Gemini%20Decisions%20API-38BDF8?style=flat-square)](docs/AI_AGENT_DESIGN.md)
 [![Weather: Open--Meteo](https://img.shields.io/badge/Weather-Live%20Intelligence-F59E0B?style=flat-square)](docs/WEATHER_INTEGRATION.md)
 [![Bilingual: EN/HI](https://img.shields.io/badge/Languages-English%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A4%80-38BDF8?style=flat-square)](src/i18n)
+
+---
+
+### 🌐 Live Production Application & Official Demo Video
+- **Live Production App (Vercel):** [https://frontend-chi-eight-28.vercel.app](https://frontend-chi-eight-28.vercel.app)
+- **Official Walkthrough Demo Video (with Synchronized Voice-Over & Music):** [docs/demo/PRANVYRA_COMPLETE_DEMO_WITH_AUDIO.mp4](docs/demo/PRANVYRA_COMPLETE_DEMO_WITH_AUDIO.mp4)
+- **Audio Mix & Acoustic Verification Report:** [docs/demo/PRANVYRA_AUDIO_MIX_REPORT.md](docs/demo/PRANVYRA_AUDIO_MIX_REPORT.md)
+- **Voice-Over Narration Script:** [docs/demo/PRANVYRA_VOICEOVER_SCRIPT.txt](docs/demo/PRANVYRA_VOICEOVER_SCRIPT.txt)
+- **Product Completion & Verification Delivery Report:** [docs/PRANVYRA_FINAL_DELIVERY_REPORT.md](docs/PRANVYRA_FINAL_DELIVERY_REPORT.md)
 
 ---
 
@@ -207,6 +218,8 @@ Detailed architecture and engineering guides are available in the `docs/` direct
 - [TESTING_STRATEGY.md](file:///d:/PRANVYR/docs/TESTING_STRATEGY.md) — Acceptance criteria, test matrices, and execution logs.
 - [DEPLOYMENT_GUIDE.md](file:///d:/PRANVYR/docs/DEPLOYMENT_GUIDE.md) — Cloud deployment guide (Render, Railway, Vercel, Netlify).
 - [HACKATHON_DEMO_SCRIPT.md](file:///d:/PRANVYR/docs/HACKATHON_DEMO_SCRIPT.md) — Demonstration script with exact timestamps and voiceover.
+- [PRANVYRA_FINAL_DELIVERY_REPORT.md](file:///d:/PRANVYR/docs/PRANVYRA_FINAL_DELIVERY_REPORT.md) — Final product completion, test matrix, and Vercel release verification report.
+- [PRANVYRA_AUDIO_MIX_REPORT.md](file:///d:/PRANVYR/docs/demo/PRANVYRA_AUDIO_MIX_REPORT.md) — Voice-over cross-correlation, EBU R128 loudness metrics, and dynamic ducking certification.
 
 ---
 
