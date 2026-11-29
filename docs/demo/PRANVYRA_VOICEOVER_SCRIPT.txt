@@ -1,0 +1,112 @@
+================================================================================
+PRANVYRA — OFFICIAL VIDEO DEMONSTRATION VOICEOVER SCRIPT
+================================================================================
+Target Video: docs/demo/PRANVYRA_COMPLETE_DEMO.mp4
+Total Duration: 06:24.97 (385.0 Seconds)
+Voice: Indian English Neural Presenter (en-IN-PrabhatNeural)
+Tone: Professional, Confident, Engaging, Clear Technical Articulation
+
+--------------------------------------------------------------------------------
+SCENE 01: INTRODUCTION & OVERVIEW DASHBOARD
+Timestamp: 00:00:02.000 -> 00:00:20.000
+Visual: Overview Dashboard & Indian Standard Time Dual Clock
+--------------------------------------------------------------------------------
+"Welcome to PRANVYRA — your intelligent urban air quality assistant. Air pollution is more than an environmental challenge. It directly affects our daily routines, family health, and quality of life. PRANVYRA transforms air quality information into practical, personalized actions."
+
+--------------------------------------------------------------------------------
+SCENE 02: AIR QUALITY INTELLIGENCE
+Timestamp: 00:00:27.000 -> 00:00:45.000
+Visual: Multi-Pollutant Breakdown Table & CPCB Sub-indices
+--------------------------------------------------------------------------------
+"With Air Intelligence, users can understand their surrounding air quality, explore multi-pollutant indicators, and access relevant environmental insights. The platform helps turn complex environmental information into understandable decisions."
+
+--------------------------------------------------------------------------------
+SCENE 03: LIVE CAAQMS GROUND MAP
+Timestamp: 00:00:52.000 -> 00:01:10.000
+Visual: OpenFreeMap & Leaflet Interactive Ground Map & Stations
+--------------------------------------------------------------------------------
+"The interactive map helps users explore air quality information geographically. Citizens can examine nearby monitoring stations, view pollutant sub-indices, and check real-time air quality across urban localities."
+
+--------------------------------------------------------------------------------
+SCENE 04: WEATHER & DISPERSION CONTEXT
+Timestamp: 00:01:17.000 -> 00:01:32.000
+Visual: Weather Intelligence Card & Low-Visibility Alerts (<1000m)
+--------------------------------------------------------------------------------
+"Weather Intelligence adds important context by helping users understand how changing atmospheric conditions can influence pollution dispersion, surface inversions, and outdoor exposure."
+
+--------------------------------------------------------------------------------
+SCENE 05: FAMILY AIR GUARDIAN
+Timestamp: 00:01:37.000 -> 00:01:55.000
+Visual: Family Defense Vulnerability Cards (Infants, Asthmatics, Seniors)
+--------------------------------------------------------------------------------
+"Family Air Guardian helps users make more informed decisions for their household routines. It connects environmental conditions with practical recommendations to support everyday family protection."
+
+--------------------------------------------------------------------------------
+SCENE 06: INDOOR ROOM CHECK & AIR AUDIT
+Timestamp: 00:02:02.000 -> 00:02:17.000
+Visual: Indoor Room Check & Under ₹1,000 Budget Filtration
+--------------------------------------------------------------------------------
+"Indoor Room Check brings attention to the air we breathe inside our homes. Users can explore indoor air improvement strategies and practical ways to create healthier indoor environments."
+
+--------------------------------------------------------------------------------
+SCENE 07: DAILY ROUTINE OPTIMIZER
+Timestamp: 00:02:22.000 -> 00:02:37.000
+Visual: Hourly Activity Planner & Diurnal Exposure Curve
+--------------------------------------------------------------------------------
+"The Daily Routine Optimizer helps users plan daily activities around environmental conditions, identifying safe windows for outdoor exercise and daily commutes."
+
+--------------------------------------------------------------------------------
+SCENE 08: CLEAN ROUTE PLANNER
+Timestamp: 00:02:42.000 -> 00:03:00.000
+Visual: Exposure-Aware Clean Route Planner & Inhaled Dose Comparison
+--------------------------------------------------------------------------------
+"Clean Route Planner supports more informed route choices, helping users consider personal exposure and air quality variations while planning their daily journeys."
+
+--------------------------------------------------------------------------------
+SCENE 09: AI COPILOT
+Timestamp: 00:03:07.000 -> 00:03:25.000
+Visual: Conversational AI Copilot Grounded in CPCB Standards
+--------------------------------------------------------------------------------
+"PRANVYRA also integrates an AI-powered conversational assistant to make environmental information easier to understand, answering questions grounded in authoritative air quality data."
+
+--------------------------------------------------------------------------------
+SCENE 10: HYBRID AI ARCHITECTURE
+Timestamp: 00:03:32.000 -> 00:03:58.000
+Visual: Hybrid Intelligence 4-Stage Pipeline & App Check Gateway
+--------------------------------------------------------------------------------
+"Its hybrid AI architecture is designed to use on-device and cloud intelligence where supported and configured. Powered by Firebase AI Logic, requests leverage local Chrome Gemini Nano models for instant private inference, with resilient cloud fallback."
+
+--------------------------------------------------------------------------------
+SCENE 11: HYBRID AI INITIALIZATION CENTRE
+Timestamp: 00:04:07.000 -> 00:04:29.000
+Visual: INITIALIZE ON-DEVICE AI Center & Progress Telemetry
+--------------------------------------------------------------------------------
+"The Hybrid AI Initialization Centre enables gesture-triggered on-device model setup, offering full visibility into download progress, verified App Check origins, and transparent inference source reporting."
+
+--------------------------------------------------------------------------------
+SCENE 12: COMMUNITY ACTION
+Timestamp: 00:04:37.000 -> 00:04:55.000
+Visual: Citizen Pollution Complaint Portal & 'UNVERIFIED' Status Tag
+--------------------------------------------------------------------------------
+"Beyond individual decisions, PRANVYRA encourages community awareness and meaningful environmental action. Citizens can report localized pollution concerns, which are transparently tracked."
+
+--------------------------------------------------------------------------------
+SCENE 13: SUSTAINABILITY IMPACT TRACKER
+Timestamp: 00:05:02.000 -> 00:05:17.000
+Visual: Avoided CO2e Emissions & Fuel Cost Savings Dashboard
+--------------------------------------------------------------------------------
+"Its sustainability features help users understand and track their collective contributions, measuring avoided emissions and positive environmental impacts."
+
+--------------------------------------------------------------------------------
+SCENE 14: PERSISTENT VOICE ASSISTANT
+Timestamp: 00:05:22.000 -> 00:05:40.000
+Visual: Holographic Voice Assistant Modal & Live Audio Waveforms
+--------------------------------------------------------------------------------
+"With voice interaction, users can access the platform through a more natural, hands-free experience, supported by bilingual speech synthesis and conversational intelligence."
+
+--------------------------------------------------------------------------------
+SCENE 15: CONCLUSION & PUBLIC AVAILABILITY
+Timestamp: 00:05:47.000 -> 00:06:15.000
+Visual: Mobile Responsive View, GitHub Repository & Live Vercel Link
+--------------------------------------------------------------------------------
+"PRANVYRA brings together environmental intelligence, artificial intelligence, family protection, and actionable insights in one platform. Our vision is simple: understand the air around us, make smarter everyday decisions, and build healthier urban communities. PRANVYRA — breathe smarter, live better."
